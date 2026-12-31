@@ -21,11 +21,18 @@
       for (const cand of pool) {
         let gain = 0;
         for (const f of cand.feats) if (!covered.has(f)) gain++;
-        if (gain > bestGain) { bestGain = gain; best = cand; }
+        const hanzi = (cand.sentence.text.match(/[\u4e00-\u9fff]/g) || []).length || 1;
+        const score = gain / hanzi;
+        if (gain > 0 && (best === null || score > bestGain)) { bestGain = score; best = cand; best.rawGain = gain; }
       }
       if (!best || bestGain === 0) break;
+      const fresh = [...best.feats].filter((f) => !covered.has(f));
+      picked.push({ id: best.sentence.id, text: best.sentence.text, pinyin: best.sentence.pinyin, contribution: best.rawGain,
+        newInitials: fresh.filter((f)=>f.startsWith('initial:')).map((f)=>f.slice(8)),
+        newFinals: fresh.filter((f)=>f.startsWith('final:')).map((f)=>f.slice(6)),
+        newTones: fresh.filter((f)=>f.startsWith('tone:')).map((f)=>f.slice(5)),
+        newSyllables: fresh.filter((f)=>f.startsWith('syllable:')).map((f)=>f.slice(9)) });
       for (const f of best.feats) covered.add(f);
-      picked.push({ id: best.sentence.id, text: best.sentence.text, pinyin: best.sentence.pinyin, contribution: bestGain });
       pool.splice(pool.indexOf(best), 1);
     }
     return { recommended: picked, coveredFeatures: covered };

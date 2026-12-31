@@ -15,7 +15,7 @@
   const INITIALS_SORTED = [...Syllables.INITIALS].sort((a,b)=>b.length-a.length);
 
   function normalizeToken(raw) {
-    let tone = 5, s = String(raw).toLowerCase().trim();
+    let tone = 0, s = String(raw).toLowerCase().trim();
     s = s.replace(/v/g, 'ü').replace(/u:/g, 'ü');
     const num = s.match(/([1-5])$/);
     if (num) { tone = +num[1]; s = s.slice(0, -1); }
@@ -24,7 +24,8 @@
       if (TONE_MARKS[ch]) { out += TONE_MARKS[ch][0]; tone = TONE_MARKS[ch][1]; }
       else out += ch;
     }
-    s = out.replace(/[^a-zü]/g, '');
+    if (/[^a-zü]/.test(out)) return { base: out, tone, invalidChars: true };
+    s = out;
     // y/w spelling forms -> underlying final
     if (s.startsWith('yu')) s = 'ü' + s.slice(2);
     else if (s.startsWith('yi')) s = s.slice(1);
@@ -35,7 +36,8 @@
   }
 
   function parseSyllable(raw) {
-    const { base, tone } = normalizeToken(raw);
+    const norm = normalizeToken(raw); const { base, tone } = norm;
+    if (norm.invalidChars) return { raw, syllable: base, initial: '', final: '', tone, valid: false };
     if (!base) return null;
     let initial = '';
     for (const ini of INITIALS_SORTED) {
@@ -44,8 +46,9 @@
     let final = base.slice(initial.length);
     // j/q/x + u is ü series
     if (['j','q','x'].includes(initial) && final.startsWith('u')) final = 'ü' + final.slice(1);
-    // abbreviated finals
-    if (final === 'iu') final = 'iu';
+    if (final === 'uei') final = 'ui';
+    if (final === 'uen') final = 'un';
+    if (final === 'iou') final = 'iu';
     const canonical = initial + final;
     const valid = Syllables.VALID_SYLLABLES.has(canonical);
     return { raw, syllable: canonical, initial, final, tone, valid };
@@ -53,7 +56,7 @@
 
   // Parse space/apostrophe separated pinyin text. Punctuation and digits (except tone numbers) ignored.
   function parsePinyinText(text) {
-    const tokens = String(text).split(/[\s'’]+/).filter(Boolean);
+    const tokens = String(text).split(/[\s'’，。！？、；：,.!?;:]+/).filter(Boolean);
     const items = [], invalid = [];
     for (const tok of tokens) {
       if (/^[\d.,，。！？、；：,.!?;:]+$/.test(tok)) continue;

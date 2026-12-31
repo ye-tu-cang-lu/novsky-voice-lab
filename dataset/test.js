@@ -28,3 +28,4 @@ console.log('recommended count',rec.recommended.length,'first',JSON.stringify(re
 eq('optimizer picks subset',rec.recommended.length<Lib.length,true);
 console.log(`RESULT pass=${pass} fail=${fail}`);
 process.exit(fail?1:0);
+// Phase 2.1 additions (run via test2 below)
