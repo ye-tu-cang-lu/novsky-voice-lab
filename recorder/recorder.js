@@ -21,9 +21,12 @@
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, mode);
       const req = fn(tx.objectStore(STORE));
-      req.onsuccess = () => resolve(req.result);
+      let result;
+      req.onsuccess = () => { result = req.result; };
       req.onerror = () => reject(req.error);
-      tx.oncomplete = () => db.close();
+      tx.oncomplete = () => { db.close(); resolve(result); };
+      tx.onerror = () => { db.close(); reject(tx.error); };
+      tx.onabort = () => { db.close(); reject(tx.error || new Error('transaction aborted')); };
     });
   }
   const dbAll = () => dbOp('readonly', (s) => s.getAll());
@@ -41,7 +44,14 @@
       statusEl.textContent = '麦克风权限被拒绝或不可用：' + e.name + '。请在浏览器设置里允许麦克风后重试。';
       return;
     }
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    try {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+    } catch (e) {
+      stream.getTracks().forEach((t) => t.stop());
+      statusEl.textContent = '音频初始化失败：' + e.name + '，已释放麦克风。';
+      return;
+    }
     source = audioCtx.createMediaStreamSource(stream);
     processor = audioCtx.createScriptProcessor(4096, 1, 1);
     chunks = [];
@@ -85,7 +95,7 @@
 
     const wav = AudioTools.encodeWav(samples, sampleRate);
     const rec = {
-      id: 'rec-' + Date.now(),
+      id: 'rec-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2, 10)),
       createdAt: new Date().toISOString(),
       text: $('promptText').value.trim(),
       sampleRate,
@@ -112,6 +122,7 @@
     summaryEl.textContent = '共 ' + recs.length + ' 条 · 总时长 ' +
       recs.reduce((n, r) => n + r.durationSec, 0).toFixed(1) + ' 秒 · ' +
       fmtSize(recs.reduce((n, r) => n + r.sizeBytes, 0));
+    listEl.querySelectorAll('audio').forEach((a) => { if (a.src) URL.revokeObjectURL(a.src); });
     listEl.innerHTML = '';
     for (const rec of recs) {
       const li = document.createElement('li');
@@ -153,6 +164,9 @@
   recordBtn.onclick = startRecording;
   stopBtn.onclick = stopRecording;
   window.addEventListener('pagehide', () => { if (recording) stopRecording(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && recording) { statusEl.textContent = '页面切到后台，录音自动停止并保存。'; stopRecording(); }
+  });
   render();
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('service-worker.js').catch(() => {});
