@@ -168,7 +168,7 @@
     if (window.__currentText && $('promptText').value.trim() !== window.__currentText.text) window.__currentText = null;
   });
   document.querySelectorAll('[data-sample]').forEach((btn) => {
-    btn.onclick = () => { $('promptText').value = btn.dataset.sample; };
+    btn.onclick = () => { window.__currentText = null; $('promptText').value = btn.dataset.sample; };
   });
   recordBtn.onclick = startRecording;
   stopBtn.onclick = stopRecording;

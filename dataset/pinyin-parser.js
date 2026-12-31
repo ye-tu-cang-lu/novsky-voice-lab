@@ -69,16 +69,25 @@
 
   // Hanzi -> pinyin via a supplied dictionary; overrides = {char: 'hang2'} manual polyphone correction.
   function parseHanziText(text, dict, overrides) {
+    // overrides: {char:'hang2'} legacy global, or {byIndex:{2:'hang2'}, byWord:{'银行':{1:'hang2'}}}
     const items = [], unmapped = [];
-    for (const ch of String(text)) {
-      if (/[\s，。！？、；：「」『』（）,.!?;:]/.test(ch)) continue;
-      if (/[0-9]/.test(ch)) continue;
-      const py = (overrides && overrides[ch]) || (dict && dict[ch]);
-      if (!py) { unmapped.push(ch); continue; }
+    const chars = [...String(text)];
+    const wordOverrides = {};
+    if (overrides && overrides.byWord) {
+      for (const [word, posMap] of Object.entries(overrides.byWord)) {
+        const idx = String(text).indexOf(word);
+        if (idx >= 0) for (const [pos, py] of Object.entries(posMap)) wordOverrides[idx + +pos] = py;
+      }
+    }
+    chars.forEach((ch, idx) => {
+      if (/[\s，。！？、；：「」『』（）,.!?;:]/.test(ch)) return;
+      if (/[0-9]/.test(ch)) return;
+      const py = wordOverrides[idx] || (overrides && overrides.byIndex && overrides.byIndex[idx]) || (overrides && overrides[ch]) || (dict && dict[ch]);
+      if (!py) { unmapped.push(ch); return; }
       const p = parseSyllable(py);
       if (p && p.valid) items.push(Object.assign({ hanzi: ch }, p));
       else unmapped.push(ch);
-    }
+    });
     return { items, unmapped };
   }
 
