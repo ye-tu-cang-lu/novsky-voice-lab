@@ -98,6 +98,9 @@
       id: 'rec-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2, 10)),
       createdAt: new Date().toISOString(),
       text: $('promptText').value.trim(),
+      textId: window.__currentText ? window.__currentText.id : null,
+      pinyin: window.__currentText ? window.__currentText.pinyin : null,
+      parsed: window.__currentText ? PinyinParser.parsePinyinText(window.__currentText.pinyin).items : [],
       sampleRate,
       durationSec: +(total / sampleRate).toFixed(2),
       sizeBytes: wav.size,
@@ -111,6 +114,7 @@
       statusEl.textContent = '保存失败（存储空间或浏览器限制）：' + e.name;
     }
     render();
+  renderDataset();
   }
 
   // ---------- List ----------
@@ -168,6 +172,49 @@
     if (document.hidden && recording) { statusEl.textContent = '页面切到后台，录音自动停止并保存。'; stopRecording(); }
   });
   render();
+
+
+  // ---------- Dataset / coverage UI ----------
+  let datasetView = 'recommended';
+  async function renderDataset() {
+    if (!window.TextLibrary) return;
+    const recs = await dbAll().catch(() => []);
+    const doneIds = [...new Set(recs.map((r) => r.textId).filter(Boolean))];
+    const doneItems = recs.flatMap((r) => r.parsed || []);
+    const cov = Coverage.compute(doneItems);
+    $('coverageSummary').textContent =
+      '声母 ' + cov.initials.count + '/' + cov.initials.total + '（' + cov.initials.percent + '%）· ' +
+      '韵母 ' + cov.finals.count + '/' + cov.finals.total + '（' + cov.finals.percent + '%）· ' +
+      '声调 ' + cov.tones.count + '/' + cov.tones.total + '（' + cov.tones.percent + '%）· ' +
+      '音节 ' + cov.syllables.count + '/' + cov.syllables.total + '（' + cov.syllables.percent + '%）';
+    $('coverageDetail').textContent =
+      '未覆盖声母：' + (cov.initials.missing.join(' ') || '无') +
+      '；未覆盖韵母：' + (cov.finals.missing.join(' ') || '无') +
+      '；未覆盖声调：' + (cov.tones.missing.join(' ') || '无') +
+      '；已覆盖组合 ' + cov.combos.count + ' 个。';
+    const coveredFeats = new Set(doneItems.flatMap((i) => Coverage.featuresOf(i)));
+    const rec = Optimizer.recommend(TextLibrary, doneIds, coveredFeats).recommended;
+    let rows = [];
+    if (datasetView === 'recommended') rows = rec;
+    else if (datasetView === 'all') rows = TextLibrary;
+    else if (datasetView === 'done') rows = TextLibrary.filter((t) => doneIds.includes(t.id));
+    else rows = TextLibrary.filter((t) => !doneIds.includes(t.id));
+    const ul = $('textList'); ul.innerHTML = '';
+    for (const row of rows) {
+      const li = document.createElement('li'); li.className = 'item';
+      const t = document.createElement('div'); t.textContent = row.text;
+      const m = document.createElement('div'); m.className = 'meta';
+      m.textContent = row.id + ' · ' + row.pinyin + (row.contribution ? ' · 覆盖贡献 ' + row.contribution : '') + (doneIds.includes(row.id) ? ' · 已完成' : '');
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn'; btn.textContent = '用这句录音';
+      btn.onclick = () => {
+        window.__currentText = TextLibrary.find((x) => x.id === row.id);
+        $('promptText').value = row.text;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+      li.append(t, m, btn); ul.appendChild(li);
+    }
+  }
+  document.querySelectorAll('[data-view]').forEach((b) => { b.onclick = () => { datasetView = b.dataset.view; renderDataset(); }; });
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('service-worker.js').catch(() => {});
 })();

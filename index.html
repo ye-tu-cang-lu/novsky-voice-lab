@@ -43,11 +43,30 @@
     <ul id="list" class="list"></ul>
   </section>
 
+
+  <section class="card">
+    <h2>拼音采集</h2>
+    <p id="coverageSummary" class="sub">覆盖率计算中…</p>
+    <details><summary>覆盖明细</summary><p id="coverageDetail" class="sub"></p></details>
+    <div class="row">
+      <button type="button" class="chip" data-view="recommended">推荐采集</button>
+      <button type="button" class="chip" data-view="all">全部文本</button>
+      <button type="button" class="chip" data-view="done">已完成</button>
+      <button type="button" class="chip" data-view="remaining">剩余待采集</button>
+    </div>
+    <ul id="textList" class="list"></ul>
+  </section>
+
   <section class="card note">
     <h2>数据说明</h2>
     <p>录音保存在这台设备的浏览器 IndexedDB 里，不上传云端、不进 Git 仓库。导出 WAV 由你手动触发。删除单条在列表里点「删除」；清除浏览器数据会一并删掉未导出的录音，请及时导出备份。</p>
   </section>
 </main>
+<script src="dataset/syllables.js"></script>
+<script src="dataset/pinyin-parser.js"></script>
+<script src="dataset/text-library.js"></script>
+<script src="dataset/coverage.js"></script>
+<script src="dataset/optimizer.js"></script>
 <script src="recorder/audio-tools.js"></script>
 <script src="recorder/recorder.js"></script>
 </body>

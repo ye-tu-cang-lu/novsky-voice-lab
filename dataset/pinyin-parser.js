@@ -1,0 +1,83 @@
+'use strict';
+// Pinyin parser: tone marks / tone numbers / no tone; zh/ch/sh; ü and j/q/x spelling; y/w forms; zero initial.
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./syllables.js'));
+  else root.PinyinParser = factory(root.Syllables);
+})(typeof self !== 'undefined' ? self : this, function (Syllables) {
+  const TONE_MARKS = {
+    'ā':['a',1],'á':['a',2],'ǎ':['a',3],'à':['a',4],
+    'ō':['o',1],'ó':['o',2],'ǒ':['o',3],'ò':['o',4],
+    'ē':['e',1],'é':['e',2],'ě':['e',3],'è':['e',4],
+    'ī':['i',1],'í':['i',2],'ǐ':['i',3],'ì':['i',4],
+    'ū':['u',1],'ú':['u',2],'ǔ':['u',3],'ù':['u',4],
+    'ǖ':['ü',1],'ǘ':['ü',2],'ǚ':['ü',3],'ǜ':['ü',4]
+  };
+  const INITIALS_SORTED = [...Syllables.INITIALS].sort((a,b)=>b.length-a.length);
+
+  function normalizeToken(raw) {
+    let tone = 5, s = String(raw).toLowerCase().trim();
+    s = s.replace(/v/g, 'ü').replace(/u:/g, 'ü');
+    const num = s.match(/([1-5])$/);
+    if (num) { tone = +num[1]; s = s.slice(0, -1); }
+    let out = '';
+    for (const ch of s) {
+      if (TONE_MARKS[ch]) { out += TONE_MARKS[ch][0]; tone = TONE_MARKS[ch][1]; }
+      else out += ch;
+    }
+    s = out.replace(/[^a-zü]/g, '');
+    // y/w spelling forms -> underlying final
+    if (s.startsWith('yu')) s = 'ü' + s.slice(2);
+    else if (s.startsWith('yi')) s = s.slice(1);
+    else if (s.startsWith('y')) s = 'i' + s.slice(1);
+    else if (s.startsWith('wu')) s = s.slice(1);
+    else if (s.startsWith('w')) s = 'u' + s.slice(1);
+    return { base: s, tone };
+  }
+
+  function parseSyllable(raw) {
+    const { base, tone } = normalizeToken(raw);
+    if (!base) return null;
+    let initial = '';
+    for (const ini of INITIALS_SORTED) {
+      if (base.startsWith(ini)) { initial = ini; break; }
+    }
+    let final = base.slice(initial.length);
+    // j/q/x + u is ü series
+    if (['j','q','x'].includes(initial) && final.startsWith('u')) final = 'ü' + final.slice(1);
+    // abbreviated finals
+    if (final === 'iu') final = 'iu';
+    const canonical = initial + final;
+    const valid = Syllables.VALID_SYLLABLES.has(canonical);
+    return { raw, syllable: canonical, initial, final, tone, valid };
+  }
+
+  // Parse space/apostrophe separated pinyin text. Punctuation and digits (except tone numbers) ignored.
+  function parsePinyinText(text) {
+    const tokens = String(text).split(/[\s'’]+/).filter(Boolean);
+    const items = [], invalid = [];
+    for (const tok of tokens) {
+      if (/^[\d.,，。！？、；：,.!?;:]+$/.test(tok)) continue;
+      const p = parseSyllable(tok);
+      if (!p) continue;
+      if (p.valid) items.push(p); else invalid.push(p);
+    }
+    return { items, invalid };
+  }
+
+  // Hanzi -> pinyin via a supplied dictionary; overrides = {char: 'hang2'} manual polyphone correction.
+  function parseHanziText(text, dict, overrides) {
+    const items = [], unmapped = [];
+    for (const ch of String(text)) {
+      if (/[\s，。！？、；：「」『』（）,.!?;:]/.test(ch)) continue;
+      if (/[0-9]/.test(ch)) continue;
+      const py = (overrides && overrides[ch]) || (dict && dict[ch]);
+      if (!py) { unmapped.push(ch); continue; }
+      const p = parseSyllable(py);
+      if (p && p.valid) items.push(Object.assign({ hanzi: ch }, p));
+      else unmapped.push(ch);
+    }
+    return { items, unmapped };
+  }
+
+  return { parseSyllable, parsePinyinText, parseHanziText, normalizeToken };
+});
