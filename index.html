@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#007aff">
+<title>NOVSKY-VOICE-LAB · 人声采集</title>
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+<main class="app">
+  <header class="topbar">
+    <div>
+      <h1>NOVSKY-VOICE-LAB</h1>
+      <p class="sub">个人音色采集 · 录音只保存在本机</p>
+    </div>
+    <span class="pill">离线可用</span>
+  </header>
+
+  <section class="card">
+    <label class="label" for="promptText">朗读文本</label>
+    <textarea id="promptText" rows="3" placeholder="输入要朗读的文字，或点下方示例"></textarea>
+    <div class="row">
+      <button type="button" class="chip" data-sample="今天天气晴朗，我们一起去公园散步。">示例 1</button>
+      <button type="button" class="chip" data-sample="春眠不觉晓，处处闻啼鸟。夜来风雨声，花落知多少。">示例 2</button>
+      <button type="button" class="chip" data-sample="八百标兵奔北坡，炮兵并排北边跑。">示例 3</button>
+    </div>
+    <div class="controls">
+      <button id="recordBtn" type="button" class="btn-primary">● 开始录音</button>
+      <button id="stopBtn" type="button" class="btn" disabled>■ 停止</button>
+    </div>
+    <p id="status" class="status" role="status">待机。点开始录音后允许麦克风权限。</p>
+    <div class="meter"><div id="levelBar"></div></div>
+  </section>
+
+  <section class="card">
+    <div class="row space">
+      <h2>我的录音</h2>
+      <button id="exportAllBtn" type="button" class="btn">批量导出 WAV</button>
+    </div>
+    <p id="summary" class="sub">共 0 条</p>
+    <ul id="list" class="list"></ul>
+  </section>
+
+  <section class="card note">
+    <h2>数据说明</h2>
+    <p>录音保存在这台设备的浏览器 IndexedDB 里，不上传云端、不进 Git 仓库。导出 WAV 由你手动触发。删除单条在列表里点「删除」；清除浏览器数据会一并删掉未导出的录音，请及时导出备份。</p>
+  </section>
+</main>
+<script src="recorder/audio-tools.js"></script>
+<script src="recorder/recorder.js"></script>
+</body>
+</html>
