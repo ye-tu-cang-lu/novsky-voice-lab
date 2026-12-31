@@ -42,5 +42,14 @@ window.AudioTools = (function () {
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
-  return { encodeWav, quality, download };
+  function verdict(q, durationSec) {
+    const issues = [];
+    if (durationSec < 0.5) issues.push('录音时间不足');
+    if (q.peak < 0.05) issues.push('声音过小');
+    if (q.clippedSamples > 0) issues.push('声音过大或可能削波');
+    if (q.silenceRatio > 0.6) issues.push('静音时间过长');
+    if (!isFinite(q.rms) || q.rms === 0) issues.push('音频数据异常');
+    return { pass: issues.length === 0, issues };
+  }
+  return { encodeWav, quality, verdict, download };
 })();

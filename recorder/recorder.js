@@ -105,8 +105,10 @@
       durationSec: +(total / sampleRate).toFixed(2),
       sizeBytes: wav.size,
       quality: AudioTools.quality(samples),
+      parserVersion: '2.1',
       wav
     };
+    rec.qualityResult = AudioTools.verdict(rec.quality, rec.durationSec);
     try {
       await dbPut(rec);
       statusEl.textContent = '已保存到本机：' + rec.durationSec + ' 秒，' + Math.round(rec.sizeBytes / 1024) + ' KB。';
@@ -162,6 +164,9 @@
     statusEl.textContent = '正在批量导出 ' + recs.length + ' 个 WAV…';
   };
 
+  $('promptText').addEventListener('input', () => {
+    if (window.__currentText && $('promptText').value.trim() !== window.__currentText.text) window.__currentText = null;
+  });
   document.querySelectorAll('[data-sample]').forEach((btn) => {
     btn.onclick = () => { $('promptText').value = btn.dataset.sample; };
   });
@@ -182,11 +187,17 @@
     const doneIds = [...new Set(recs.map((r) => r.textId).filter(Boolean))];
     const doneItems = recs.flatMap((r) => r.parsed || []);
     const cov = Coverage.compute(doneItems);
+    const qualifiedItems = recs.filter((r) => r.qualityResult && r.qualityResult.pass).flatMap((r) => r.parsed || []);
+    const qcov = Coverage.compute(qualifiedItems);
+    const libCov = Coverage.compute(TextLibrary.flatMap((t) => PinyinParser.parsePinyinText(t.pinyin).items));
     $('coverageSummary').textContent =
       '声母 ' + cov.initials.count + '/' + cov.initials.total + '（' + cov.initials.percent + '%）· ' +
       '韵母 ' + cov.finals.count + '/' + cov.finals.total + '（' + cov.finals.percent + '%）· ' +
       '声调 ' + cov.tones.count + '/' + cov.tones.total + '（' + cov.tones.percent + '%）· ' +
-      '音节 ' + cov.syllables.count + '/' + cov.syllables.total + '（' + cov.syllables.percent + '%）';
+'音节 ' + cov.syllables.count + '/' + cov.syllables.total + '（' + cov.syllables.percent + '%）' +
+      '；句库覆盖音节 ' + libCov.syllables.count + '，合格录音覆盖音节 ' + qcov.syllables.count +
+      '；已录 ' + doneIds.length + '/' + TextLibrary.length + ' 句，合格录音 ' +
+      recs.filter((r) => r.qualityResult && r.qualityResult.pass).length + ' 条';
     $('coverageDetail').textContent =
       '未覆盖声母：' + (cov.initials.missing.join(' ') || '无') +
       '；未覆盖韵母：' + (cov.finals.missing.join(' ') || '无') +
