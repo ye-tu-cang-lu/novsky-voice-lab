@@ -361,6 +361,7 @@
     if (datasetView === 'recommended') rows = rec;
     else if (datasetView === 'all') rows = TextLibrary;
     else if (datasetView === 'done') rows = TextLibrary.filter((t) => doneIds.includes(t.id));
+    else if (datasetView === 'sentences') rows = TextLibrary.concat(window.LongTexts || []);
     else if (datasetView === 'full') rows = (window.FullPinyinTexts || []);
     else if (datasetView === 'simple') rows = (window.SimplePinyinTexts || []);
     else if (datasetView === 'long') {
@@ -371,6 +372,10 @@
       }).sort((a, b) => b.contribution - a.contribution);
     }
     else rows = TextLibrary.filter((t) => !doneIds.includes(t.id));
+    const onlyUn = document.getElementById('onlyUnrecorded');
+    if (onlyUn && onlyUn.checked) rows = rows.filter((t) => !doneIds.includes(t.id));
+    const tp = document.getElementById('topProgress');
+    if (tp) tp.textContent = '已录 ' + doneIds.length + ' · 音节覆盖 ' + cov.syllables.count + '/401';
     const ul = $('textList'); ul.innerHTML = '';
     for (const row of rows) {
       const li = document.createElement('li'); li.className = 'item';
@@ -401,6 +406,8 @@
     }).join(' ');
   }
   document.querySelectorAll('[data-view]').forEach((b) => { b.onclick = () => { datasetView = b.dataset.view; renderDataset(); }; });
+  const onlyUnEl = document.getElementById('onlyUnrecorded');
+  if (onlyUnEl) onlyUnEl.onchange = () => renderDataset();
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('service-worker.js').catch(() => {});
 })();

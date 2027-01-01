@@ -11,14 +11,20 @@
 <body>
 <main class="app">
   <header class="topbar">
+    <a class="chip" href="https://ye-tu-cang-lu.github.io/shiguang/">← 拾光主页</a>
     <div>
       <h1>NOVSKY-VOICE-LAB</h1>
-      <p class="sub">个人音色采集 · 录音设计为保存在本机</p>
+      <p class="sub" id="topProgress">个人音色采集 · 录音保存在本机</p>
     </div>
     <span class="pill">离线可用</span>
   </header>
+  <nav class="tabs" role="tablist">
+    <button type="button" class="tab active" data-tab="collect">采集</button>
+    <button type="button" class="tab" data-tab="tts">试听合成</button>
+    <button type="button" class="tab" data-tab="pack">音源包与备份</button>
+  </nav>
 
-  <section class="card">
+  <section class="card" data-panel="collect">
     <label class="label" for="promptText">朗读文本</label>
     <textarea id="promptText" rows="3" placeholder="输入要朗读的文字，或点下方示例"></textarea>
     <div class="row">
@@ -37,7 +43,7 @@
     <button id="retryBtn" type="button" class="btn" hidden>重试保存</button>
   </section>
 
-  <section class="card">
+  <section class="card" data-panel="pack">
     <div class="row space">
       <h2>我的录音</h2>
       <details><summary>备份（批量导出 ZIP）</summary><button id="exportAllBtn" type="button" class="btn">批量导出 ZIP</button></details>
@@ -47,23 +53,21 @@
   </section>
 
 
-  <section class="card">
+  <section class="card" data-panel="collect">
     <h2>拼音采集</h2>
     <p id="coverageSummary" class="sub">覆盖率计算中…</p>
     <details><summary>覆盖明细</summary><p id="coverageDetail" class="sub"></p></details>
     <div class="row">
-      <button type="button" class="chip" data-view="recommended">推荐句子</button>
-      <button type="button" class="chip" data-view="all">全部句子</button>
-      <button type="button" class="chip" data-view="done">已录完</button>
-      <button type="button" class="chip" data-view="remaining">还没录</button>
-      <button type="button" class="chip" data-view="long">长段落</button>
-      <button type="button" class="chip" data-view="full">拼音全表</button>
-      <button type="button" class="chip" data-view="simple">简化版</button>
+      <button type="button" class="chip" data-view="recommended">推荐</button>
+      <button type="button" class="chip" data-view="simple">简化声韵 21+35+2</button>
+      <button type="button" class="chip" data-view="full">全表 393</button>
+      <button type="button" class="chip" data-view="sentences">句子与段落</button>
+      <label class="chip"><input type="checkbox" id="onlyUnrecorded"> 只看未录</label>
     </div>
     <p class="sub">简化版声母逐字读：短促发声，不要念出元音尾巴（读 b 不要读成 bo）。</p><ul id="textList" class="list"></ul>
   </section>
 
-  <section class="card">
+  <section class="card" data-panel="tts" hidden>
     <h2>文字转语音</h2>
     <label class="label" for="ttsText">要朗读的文字</label>
     <textarea id="ttsText" rows="3" placeholder="输入文字，用你采集的录音音节拼接朗读"></textarea>
@@ -79,7 +83,7 @@
     <p id="ttsStatus" class="status" role="status">用采集录音的音节拼接朗读；缺音节会提示先补录。</p>
   </section>
 
-  <section class="card note">
+  <section class="card note" data-panel="pack" hidden>
     <h2>数据说明</h2>
     <p>录音中按系统返回键可能直接离开页面，未必出现确认弹窗。页面会尝试自动保存，但不保证每次都成功。重新进入后请检查录音记录；如显示待重试，请先完成重试。</p>
     <p>录音设计为保存在本机浏览器 IndexedDB 中，导出由用户手动触发。删除单条在列表里点「删除」；清除浏览器数据会一并删掉未导出的录音，请及时导出备份。</p>
@@ -99,5 +103,11 @@
   <script src="dataset/simple-pinyin.js"></script>
   <script src="dataset/pinyin-pro.js"></script>
   <script src="recorder/tts.js"></script>
+<script>
+document.querySelectorAll('[data-tab]').forEach(function(b){b.onclick=function(){
+  document.querySelectorAll('[data-tab]').forEach(function(x){x.classList.toggle('active',x===b);});
+  document.querySelectorAll('[data-panel]').forEach(function(p){p.hidden=p.dataset.panel!==b.dataset.tab;});
+};});
+</script>
 </body>
 </html>
