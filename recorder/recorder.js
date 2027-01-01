@@ -361,14 +361,20 @@
     if (datasetView === 'recommended') rows = rec;
     else if (datasetView === 'all') rows = TextLibrary;
     else if (datasetView === 'done') rows = TextLibrary.filter((t) => doneIds.includes(t.id));
-    else if (datasetView === 'long') rows = (window.LongTexts || []);
+    else if (datasetView === 'long') {
+      const covered = new Set(doneItems.map((i) => i.syllable || i.raw));
+      rows = (window.LongTexts || []).map((t) => {
+        const pys = t.pinyin.split(' ');
+        return Object.assign({}, t, { contribution: pys.filter((p) => !covered.has(p)).length, totalSyllables: new Set(pys).size });
+      }).sort((a, b) => b.contribution - a.contribution);
+    }
     else rows = TextLibrary.filter((t) => !doneIds.includes(t.id));
     const ul = $('textList'); ul.innerHTML = '';
     for (const row of rows) {
       const li = document.createElement('li'); li.className = 'item';
       const t = document.createElement('div'); t.textContent = row.text;
       const m = document.createElement('div'); m.className = 'meta';
-      m.textContent = row.id + ' · ' + row.pinyin + (row.contribution ? ' · 覆盖贡献 ' + row.contribution : '') + (doneIds.includes(row.id) ? ' · 已完成' : '');
+      m.textContent = row.id + ' · ' + row.pinyin + (row.contribution ? ' · 覆盖贡献 ' + row.contribution : '') + (row.totalSyllables ? ' · 共 ' + row.totalSyllables + ' 音节' : '') + (doneIds.includes(row.id) ? ' · 已完成' : '');
       const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn'; btn.textContent = '用这句录音';
       btn.onclick = () => {
         window.__currentText = TextLibrary.find((x) => x.id === row.id) || (window.LongTexts || []).find((x) => x.id === row.id);
