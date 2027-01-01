@@ -16,6 +16,8 @@
 
   function normalizeToken(raw) {
     let tone = 0, s = String(raw).toLowerCase().trim();
+    const erhua = /[1-5]r$/.test(s);
+    if (erhua) s = s.slice(0, -1);
     s = s.replace(/v/g, 'ü').replace(/u:/g, 'ü');
     const num = s.match(/([1-5])$/);
     if (num) { tone = +num[1]; s = s.slice(0, -1); }
@@ -33,7 +35,7 @@
     else if (s === 'weng') s = 'eng';
     else if (s.startsWith('wu')) s = s.slice(1);
     else if (s.startsWith('w')) s = 'u' + s.slice(1);
-    return { base: s, tone };
+    return { base: s, tone, erhua };
   }
 
   function parseSyllable(raw) {
@@ -52,7 +54,7 @@
     if (final === 'iou') final = 'iu';
     const canonical = initial + final;
     const valid = Syllables.VALID_SYLLABLES.has(canonical);
-    return { raw, syllable: canonical, initial, final, tone, valid };
+    return { raw, syllable: canonical, initial, final, tone, valid, erhua: !!norm.erhua };
   }
 
   // Parse space/apostrophe separated pinyin text. Punctuation and digits (except tone numbers) ignored.
