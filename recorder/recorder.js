@@ -382,7 +382,7 @@
       const t = document.createElement('div'); t.textContent = row.text;
       if (datasetView === 'full' || datasetView === 'simple') { t.style.fontSize = '26px'; t.style.letterSpacing = '4px'; }
       const m = document.createElement('div'); m.className = 'meta';
-      m.textContent = row.id + ' · ' + ((datasetView === 'full' || datasetView === 'simple') ? toneMark(row.pinyin) : row.pinyin) + (row.contribution ? ' · 覆盖贡献 ' + row.contribution : '') + (row.totalSyllables ? ' · 共 ' + row.totalSyllables + ' 音节' : '') + (doneIds.includes(row.id) ? ' · 已完成' : '');
+      m.textContent = (doneIds.includes(row.id) ? '🟢 ' : '⚪ ') + row.id + ' · ' + ((datasetView === 'full' || datasetView === 'simple') ? toneMark(row.pinyin) : row.pinyin) + (row.contribution ? ' · 覆盖贡献 ' + row.contribution : '') + (row.totalSyllables ? ' · 共 ' + row.totalSyllables + ' 音节' : '') + (doneIds.includes(row.id) ? ' · 已完成' : '');
       const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn'; btn.textContent = (datasetView === 'full' || datasetView === 'simple') ? '逐字读这一行' : '用这句录音';
       btn.onclick = () => {
         window.__currentText = TextLibrary.find((x) => x.id === row.id) || (window.LongTexts || []).find((x) => x.id === row.id) || (window.FullPinyinTexts || []).find((x) => x.id === row.id) || (window.SimplePinyinTexts || []).find((x) => x.id === row.id);
