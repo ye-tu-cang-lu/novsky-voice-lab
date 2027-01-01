@@ -361,6 +361,7 @@
     if (datasetView === 'recommended') rows = rec;
     else if (datasetView === 'all') rows = TextLibrary;
     else if (datasetView === 'done') rows = TextLibrary.filter((t) => doneIds.includes(t.id));
+    else if (datasetView === 'long') rows = (window.LongTexts || []);
     else rows = TextLibrary.filter((t) => !doneIds.includes(t.id));
     const ul = $('textList'); ul.innerHTML = '';
     for (const row of rows) {
@@ -370,7 +371,7 @@
       m.textContent = row.id + ' · ' + row.pinyin + (row.contribution ? ' · 覆盖贡献 ' + row.contribution : '') + (doneIds.includes(row.id) ? ' · 已完成' : '');
       const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn'; btn.textContent = '用这句录音';
       btn.onclick = () => {
-        window.__currentText = TextLibrary.find((x) => x.id === row.id);
+        window.__currentText = TextLibrary.find((x) => x.id === row.id) || (window.LongTexts || []).find((x) => x.id === row.id);
         $('promptText').value = row.text;
         window.scrollTo({ top: 0, behavior: 'smooth' });
       };
