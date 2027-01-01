@@ -11,12 +11,12 @@
 <body>
 <main class="app">
   <header class="topbar">
-    <a class="chip" href="https://ye-tu-cang-lu.github.io/shiguang/">← 拾光主页</a>
+    <a class="chip" href="https://ye-tu-cang-lu.github.io/shiguang/">‹ 拾光</a>
     <div>
-      <h1>NOVSKY-VOICE-LAB</h1>
+      <h1>NOVSKY</h1>
       <p class="sub" id="topProgress">个人音色采集 · 录音保存在本机</p>
     </div>
-    <span class="pill">离线可用</span>
+    <span class="pill">● 离线</span>
   </header>
   <nav class="tabs" role="tablist">
     <button type="button" class="tab active" data-tab="collect">采集</button>
@@ -26,17 +26,12 @@
 
   <section class="card" data-panel="collect">
     <label class="label" for="promptText">朗读文本</label>
-    <textarea id="promptText" rows="3" placeholder="输入要朗读的文字，或点下方示例"></textarea>
-    <div class="row">
-      <button type="button" class="chip" data-sample="今天天气晴朗，我们一起去公园散步。">示例 1</button>
-      <button type="button" class="chip" data-sample="春眠不觉晓，处处闻啼鸟。夜来风雨声，花落知多少。">示例 2</button>
-      <button type="button" class="chip" data-sample="八百标兵奔北坡，炮兵并排北边跑。">示例 3</button>
-    </div>
+    <textarea id="promptText" rows="3" placeholder="输入或点选下方拼音"></textarea>
     <div class="controls">
       <button id="recordBtn" type="button" class="btn-primary">● 开始录音</button>
       <button id="stopBtn" type="button" class="btn" disabled>■ 停止</button>
     </div>
-    <p id="status" class="status" role="status">待机。点开始录音后允许麦克风权限。</p>
+    <p id="status" class="status" role="status">就绪</p>
     <div class="meter"><div id="levelBar"></div></div>
     <p class="sub">时长 <span id="recTime">0.0</span> 秒 · 音量 <span id="levelVal">0</span>%</p>
     <div id="checkpointArea" hidden><p id="checkpointText" class="status"></p><div class="row"><button id="recoverBtn" type="button" class="btn">恢复未完成录音</button><button id="discardCheckpointBtn" type="button" class="btn">放弃检查点</button></div></div>
@@ -55,13 +50,12 @@
 
   <section class="card" data-panel="collect">
     <h2>拼音采集</h2>
-    <p id="coverageSummary" class="sub">覆盖率计算中…</p>
-    <details><summary>覆盖明细</summary><p id="coverageDetail" class="sub"></p></details>
+    <details><summary>▸ 进度明细</summary><p id="coverageSummary" class="sub">覆盖率计算中…</p><p id="coverageDetail" class="sub"></p></details>
     <div class="row">
       <button type="button" class="chip" data-view="recommended">推荐</button>
-      <button type="button" class="chip" data-view="simple">简化声韵 21+35+2</button>
-      <button type="button" class="chip" data-view="full">全表 393</button>
-      <button type="button" class="chip" data-view="sentences">句子与段落</button>
+      <button type="button" class="chip" data-view="simple">声韵</button>
+      <button type="button" class="chip" data-view="full">全表</button>
+      <button type="button" class="chip" data-view="sentences">句子</button>
       <label class="chip"><input type="checkbox" id="onlyUnrecorded"> 只看未录</label>
     </div>
     <p class="sub">简化版声母逐字读：短促发声，不要念出元音尾巴（读 b 不要读成 bo）。</p><ul id="textList" class="list"></ul>

@@ -46,3 +46,8 @@ button:disabled{opacity:.45}
 .controls{position:sticky;bottom:0;background:var(--bg,#111);padding:10px 0 calc(10px + env(safe-area-inset-bottom));z-index:4}
 .controls .btn,.controls .btn-primary{min-height:52px}
 *{box-sizing:border-box}body{overflow-x:hidden}
+
+.topbar{flex-wrap:nowrap;white-space:nowrap}.topbar h1{font-size:18px}
+.controls{border:0}
+#recordBtn{flex:1}
+#stopBtn[disabled]{display:none}
