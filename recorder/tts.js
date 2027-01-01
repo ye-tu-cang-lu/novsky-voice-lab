@@ -110,12 +110,20 @@
         var py = loaded.dict[c];
         var buf = py && (loaded.units[py] || loaded.units[py.replace(/[1-5]$/, '') + '5'] ||
           Object.keys(loaded.units).filter(function (k) { return k.replace(/[1-5]$/, '') === py.replace(/[1-5]$/, ''); }).map(function (k) { return loaded.units[k]; })[0] || composeUnit(loaded.units, py));
-        if (buf) seq.push(buf); else missing.push(c);
+        if (buf) seq.push({ buf: buf, tone: py ? (parseInt(py.slice(-1)) || 5) : 5, exact: !!(py && loaded.units[py]) }); else missing.push(c);
       });
       if (!seq.length) { statusEl.textContent = '采集录音里没有这些字的音节：' + missing.join('') + '。先录对应句子再试。'; return; }
       var t = ac().currentTime + 0.05;
-      seq.forEach(function (buf) {
+      seq.forEach(function (item) {
+        var buf = item.buf;
         var src = ac().createBufferSource(); src.buffer = buf;
+        // Tone contour via pitch ramp when unit tone does not match target.
+        if (!item.exact) {
+          var curves = { 1: [1.12, 1.12], 2: [0.95, 1.22], 3: [1.0, 0.82], 4: [1.22, 0.8], 5: [0.95, 0.92] };
+          var cv = curves[item.tone] || [1, 1];
+          src.playbackRate.setValueAtTime(cv[0], t);
+          src.playbackRate.linearRampToValueAtTime(cv[1], t + buf.duration);
+        }
         var g = ac().createGain();
         g.gain.setValueAtTime(0, t);
         g.gain.linearRampToValueAtTime(1, t + 0.015);
@@ -125,7 +133,7 @@
         src.start(t); playing.push(src);
         t += buf.duration * 0.92;
       });
-      statusEl.textContent = '用你的采集录音朗读 ' + seq.length + ' 字' + (missing.length ? '，缺音节跳过：' + missing.join('') : '') + '。';
+      statusEl.textContent = '音节库 ' + Object.keys(loaded.units).length + ' 个 · 用你的采集录音朗读 ' + seq.length + ' 字' + (missing.length ? '，缺音节跳过：' + missing.join('') : '') + '。';
     } catch (e) { statusEl.textContent = '朗读失败：' + e.message; }
   });
   if (sysBtn) sysBtn.addEventListener('click', function () {
