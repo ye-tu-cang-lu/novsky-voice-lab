@@ -36,11 +36,27 @@
       while (start < end && Math.abs(data[start]) < 0.02) start++;
       while (end > start && Math.abs(data[end - 1]) < 0.02) end--;
       if (end <= start) continue;
-      var seg = Math.floor((end - start) / pys.length);
+      // Energy-valley segmentation: boundaries at quietest point near expected position.
+      var bounds = [start];
+      var frame = Math.max(64, Math.floor(buf.sampleRate * 0.01));
+      var energy = [];
+      for (var f = start; f < end; f += frame) {
+        var sum = 0, n = Math.min(frame, end - f);
+        for (var j = 0; j < n; j++) sum += data[f + j] * data[f + j];
+        energy.push(Math.sqrt(sum / n));
+      }
+      for (var k = 1; k < pys.length; k++) {
+        var expect = Math.floor(energy.length * k / pys.length);
+        var lo = Math.max(1, Math.floor(expect * 0.7)), hi = Math.min(energy.length - 1, Math.ceil(expect * 1.3));
+        var best = expect, bestE = Infinity;
+        for (var m = lo; m <= hi; m++) if (energy[m] < bestE) { bestE = energy[m]; best = m; }
+        bounds.push(Math.min(end, start + best * frame));
+      }
+      bounds.push(end);
       pys.forEach(function (py, i) {
         var key = py.replace(/r$/, '');
         if (units[key]) return;
-        var s = start + i * seg, e = i === pys.length - 1 ? end : s + seg;
+        var s = bounds[i], e = bounds[i + 1];
         var b = ac().createBuffer(1, Math.max(1, e - s), buf.sampleRate);
         b.copyToChannel(data.slice(s, e), 0);
         units[key] = b;
