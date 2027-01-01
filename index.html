@@ -63,16 +63,13 @@
   <section class="card">
     <h2>文字转语音</h2>
     <label class="label" for="ttsText">要朗读的文字</label>
-    <textarea id="ttsText" rows="3" placeholder="输入文字，点朗读用系统语音读出"></textarea>
-    <div class="row">
-      <select id="ttsVoice" aria-label="语音"></select>
-      <label class="sub">语速 <input id="ttsRate" type="range" min="0.5" max="1.5" step="0.1" value="1"></label>
-    </div>
+    <textarea id="ttsText" rows="3" placeholder="输入文字，用你采集的录音音节拼接朗读"></textarea>
     <div class="controls">
-      <button id="ttsSpeakBtn" type="button" class="btn-primary">▶ 朗读</button>
+      <button id="ttsSpeakBtn" type="button" class="btn-primary">▶ 我的声音朗读</button>
+      <button id="ttsSysBtn" type="button" class="btn">系统语音</button>
       <button id="ttsStopBtn" type="button" class="btn">■ 停止</button>
     </div>
-    <p id="ttsStatus" class="status" role="status">系统语音朗读，非个人音色克隆。</p>
+    <p id="ttsStatus" class="status" role="status">用采集录音的音节拼接朗读；缺音节会提示先补录。</p>
   </section>
 
   <section class="card note">
