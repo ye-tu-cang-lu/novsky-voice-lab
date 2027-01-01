@@ -153,7 +153,9 @@
     const cleanupNote = R.cleanupWarning(res.cleanupErrors);
     if (res.ok) {
       $('retryBtn').hidden = true;
-      statusEl.textContent = '已保存到本机：' + res.rec.durationSec + ' 秒，' + Math.round(res.rec.sizeBytes / 1024) + ' KB。' + cleanupNote + (res.delNote || '');
+      const qv = res.rec.qualityResult;
+      statusEl.textContent = '已保存到本机：' + res.rec.durationSec + ' 秒，' + Math.round(res.rec.sizeBytes / 1024) + ' KB。' +
+        (qv ? (qv.pass ? '✅ 合格录音。' : '⚠️ 不合格：' + qv.issues.join('、') + '。建议重录。') : '') + cleanupNote + (res.delNote || '');
     } else if (res.tooShort) {
       statusEl.textContent = res.message + cleanupNote;
     } else {
@@ -187,7 +189,7 @@
       const meta = document.createElement('div');
       meta.className = 'meta';
       meta.textContent = new Date(rec.createdAt).toLocaleString() + ' · ' + rec.durationSec + ' 秒 · ' +
-        rec.sampleRate + ' Hz · ' + fmtSize(rec.sizeBytes) + ' · 已保存在本机';
+        rec.sampleRate + ' Hz · ' + fmtSize(rec.sizeBytes) + ' · ' + (rec.qualityResult ? (rec.qualityResult.pass ? '✅ 合格' : '⚠️ 不合格：' + rec.qualityResult.issues.join('、')) : '质量未知') + ' · 已保存在本机';
       const audio = document.createElement('audio');
       audio.controls = true;
       audio.src = URL.createObjectURL(rec.wav);
