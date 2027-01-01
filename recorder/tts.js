@@ -88,6 +88,8 @@
     var base = py.replace(/[1-5]$/, '').replace(/r$/, '');
     var m = base.match(/^(zh|ch|sh|[bpmfdtnlgkhjqxrzcs])?(.*)$/);
     var ini = m[1] || '', fin = m[2];
+    if ((ini === 'z' || ini === 'c' || ini === 's') && fin === 'i') fin = 'iz';
+    if ((ini === 'zh' || ini === 'ch' || ini === 'sh' || ini === 'r') && fin === 'i') fin = 'izh';
     // y/w spelling to underlying final
     var ymap = { i: 'i', ia: 'ia', ie: 'ie', iao: 'iao', iu: 'iu', ian: 'ian', iang: 'iang', in: 'in', ing: 'ing', iong: 'iong' };
     if (!ini && base[0] === 'y') fin = ymap[base.slice(1)] || base.slice(1);
@@ -106,7 +108,9 @@
     var iniBuf = find(function (k) { return splitSyllable(k).ini === sp.ini; });
     if (!iniBuf) return finBuf;
     var sr = finBuf.sampleRate;
-    var headLen = Math.min(Math.floor(sr * 0.07), Math.floor(iniBuf.length * 0.3));
+    var plosive = 'bpd tgk'.replace(' ','').indexOf(sp.ini) >= 0;
+    var headSec = plosive ? 0.06 : 0.10;
+    var headLen = Math.min(Math.floor(sr * headSec), Math.floor(iniBuf.length * 0.35));
     var bodyStart = Math.floor(finBuf.length * 0.25);
     var out = ac().createBuffer(1, headLen + (finBuf.length - bodyStart), sr);
     var od = out.getChannelData(0), id = iniBuf.getChannelData(0), fd = finBuf.getChannelData(0);
@@ -142,7 +146,7 @@
         if (!item.exact) {
           var curves = { 1: [1.12, 1.12], 2: [0.95, 1.22], 3: [1.0, 0.82], 4: [1.22, 0.8], 5: [0.95, 0.92] };
           var cv = curves[item.tone] || [1, 1];
-          src.playbackRate.setValueAtTime(cv[0] * baseRate, t);
+          src.playbackRate.setValueAtTime(baseRate, t); src.playbackRate.setValueAtTime(cv[0] * baseRate, t + 0.08);
           src.playbackRate.linearRampToValueAtTime(cv[1] * baseRate, t + buf.duration / baseRate);
         }
         var g = ac().createGain();
