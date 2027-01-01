@@ -31,3 +31,6 @@ button:disabled{opacity:.45}
 
 .row{flex-wrap:wrap}
 .row .btn,.row .btn-primary{flex:1 1 30%;white-space:nowrap}
+
+.controls{flex-wrap:wrap}
+.controls .btn{flex:1 1 30%;white-space:nowrap}
