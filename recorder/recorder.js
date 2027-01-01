@@ -361,6 +361,7 @@
     if (datasetView === 'recommended') rows = rec;
     else if (datasetView === 'all') rows = TextLibrary;
     else if (datasetView === 'done') rows = TextLibrary.filter((t) => doneIds.includes(t.id));
+    else if (datasetView === 'full') rows = (window.FullPinyinTexts || []);
     else if (datasetView === 'long') {
       const covered = new Set(doneItems.map((i) => i.raw));
       rows = (window.LongTexts || []).map((t) => {
@@ -377,7 +378,7 @@
       m.textContent = row.id + ' · ' + row.pinyin + (row.contribution ? ' · 覆盖贡献 ' + row.contribution : '') + (row.totalSyllables ? ' · 共 ' + row.totalSyllables + ' 音节' : '') + (doneIds.includes(row.id) ? ' · 已完成' : '');
       const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn'; btn.textContent = '用这句录音';
       btn.onclick = () => {
-        window.__currentText = TextLibrary.find((x) => x.id === row.id) || (window.LongTexts || []).find((x) => x.id === row.id);
+        window.__currentText = TextLibrary.find((x) => x.id === row.id) || (window.LongTexts || []).find((x) => x.id === row.id) || (window.FullPinyinTexts || []).find((x) => x.id === row.id);
         $('promptText').value = row.text;
         window.scrollTo({ top: 0, behavior: 'smooth' });
       };
