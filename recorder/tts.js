@@ -55,10 +55,26 @@
         bounds.push(Math.min(end, start + best * frame));
       }
       bounds.push(end);
+      // Paused reading: if voiced segments match syllable count, use exact segments.
+      var thresh = 0.03, segs = [], inSeg = false, segStart = 0;
+      for (var fi = 0; fi < energy.length; fi++) {
+        if (!inSeg && energy[fi] > thresh) { inSeg = true; segStart = fi; }
+        if (inSeg && (energy[fi] <= thresh || fi === energy.length - 1)) {
+          if (fi - segStart >= 3) segs.push([start + segStart * frame, Math.min(end, start + fi * frame)]);
+          inSeg = false;
+        }
+      }
+      // merge segments separated by <80ms
+      var merged = [];
+      segs.forEach(function (sg) {
+        if (merged.length && sg[0] - merged[merged.length - 1][1] < buf.sampleRate * 0.08) merged[merged.length - 1][1] = sg[1];
+        else merged.push(sg.slice());
+      });
+      var exactSegs = merged.length === pys.length ? merged : null;
       pys.forEach(function (py, i) {
         var key = py.replace(/r$/, '');
         if (units[key]) return;
-        var s = bounds[i], e = bounds[i + 1];
+        var s = exactSegs ? exactSegs[i][0] : bounds[i], e = exactSegs ? exactSegs[i][1] : bounds[i + 1];
         var b = ac().createBuffer(1, Math.max(1, e - s), buf.sampleRate);
         b.copyToChannel(data.slice(s, e), 0);
         units[key] = b;
