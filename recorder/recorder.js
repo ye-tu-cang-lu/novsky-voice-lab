@@ -115,8 +115,7 @@
     } catch (e) {
       statusEl.textContent = '保存失败（存储空间或浏览器限制）：' + e.name;
     }
-    render();
-  renderDataset();
+      render(); renderDataset();
   }
 
   // ---------- List ----------
@@ -177,7 +176,7 @@
     if (document.hidden && recording) { statusEl.textContent = '页面切到后台，录音自动停止并保存。'; stopRecording(); }
   });
   render();
-
+  renderDataset();
 
   // ---------- Dataset / coverage UI ----------
   let datasetView = 'recommended';

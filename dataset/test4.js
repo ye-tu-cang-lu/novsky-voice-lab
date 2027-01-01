@@ -19,3 +19,4 @@ const cases=[
 ];
 for(const [text,dict,ov,want] of cases) eq(text,Parser.parseHanziText(text,dict,ov).items.map(i=>i.syllable),want);
 console.log(`RESULT4 pass=${pass} fail=${fail}`);process.exit(fail?1:0);
+// negative syllable tests appended in test5
