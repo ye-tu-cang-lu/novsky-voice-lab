@@ -12,7 +12,9 @@ ok('erhua coverage: hua/hui counted', covErhua.syllables.covered.includes('hua')
 const covEr=Coverage.compute(items('er2 er3'));
 ok('independent er counted', covEr.syllables.covered.includes('er'));
 const covMix=Coverage.compute(items('hua1r hui4r er2 er3'));
-ok('mixed: er once, hua/hui present', covMix.syllables.covered.filter(x=>x==='er').length===1&&covMix.syllables.covered.includes('hua'));
+ok('mixed: er once, hua/hui/er present', covMix.syllables.covered.filter(x=>x==='er').length===1&&covMix.syllables.covered.includes('hua')&&covMix.syllables.covered.includes('hui')&&covMix.syllables.covered.includes('er'));
+const er3=P.parseSyllable('er3'); ok('耳朵 er3 independent', er3.erhua===false&&er3.syllable==='er'&&er3.valid);
+ok('erhua initials/finals covered', covErhua.initials.covered.includes('h')&&covErhua.finals.covered.includes('ua')&&covErhua.finals.covered.includes('ui'));
 console.log('coverage erhua syllables',covErhua.syllables.covered.join(','));
 console.log('coverage mixed syllables',covMix.syllables.covered.join(','));
 console.log(`RESULT8 pass=${pass} fail=${fail}`);process.exit(fail?1:0);
