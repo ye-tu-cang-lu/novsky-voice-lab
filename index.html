@@ -60,6 +60,21 @@
     <ul id="textList" class="list"></ul>
   </section>
 
+  <section class="card">
+    <h2>文字转语音</h2>
+    <label class="label" for="ttsText">要朗读的文字</label>
+    <textarea id="ttsText" rows="3" placeholder="输入文字，点朗读用系统语音读出"></textarea>
+    <div class="row">
+      <select id="ttsVoice" aria-label="语音"></select>
+      <label class="sub">语速 <input id="ttsRate" type="range" min="0.5" max="1.5" step="0.1" value="1"></label>
+    </div>
+    <div class="controls">
+      <button id="ttsSpeakBtn" type="button" class="btn-primary">▶ 朗读</button>
+      <button id="ttsStopBtn" type="button" class="btn">■ 停止</button>
+    </div>
+    <p id="ttsStatus" class="status" role="status">系统语音朗读，非个人音色克隆。</p>
+  </section>
+
   <section class="card note">
     <h2>数据说明</h2>
     <p>录音中按系统返回键可能直接离开页面，未必出现确认弹窗。页面会尝试自动保存，但不保证每次都成功。重新进入后请检查录音记录；如显示待重试，请先完成重试。</p>
@@ -75,5 +90,6 @@
 <script src="recorder/db.js"></script>
 <script src="recorder/reliability.js"></script>
 <script src="recorder/recorder.js"></script>
+<script src="recorder/tts.js"></script>
 </body>
 </html>
