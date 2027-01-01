@@ -251,7 +251,7 @@
     if (window.__currentText && $('promptText').value.trim() !== window.__currentText.text) window.__currentText = null;
   });
   document.querySelectorAll('[data-sample]').forEach((btn) => {
-    btn.onclick = () => { window.__currentText = TextLibrary.find((x) => btn.dataset.sample.startsWith(x.text.replace(/。$/,''))) || null; $('promptText').value = btn.dataset.sample; };
+    btn.onclick = () => { window.__currentText = TextLibrary.find((x) => btn.dataset.sample.replace(/[，。、！？；：\s]/g,'').startsWith(x.text.replace(/[，。、！？；：\s]/g,''))) || null; $('promptText').value = btn.dataset.sample; };
   });
   recordBtn.onclick = startRecording;
   stopBtn.onclick = stopRecording;
@@ -328,12 +328,12 @@
     }
     const doneIds = [...new Set(recs.flatMap((r) => {
       if (r.textId) return [r.textId];
-      const hit = r.text && TextLibrary.find((x) => r.text.startsWith(x.text.replace(/。$/, '')));
+      const hit = r.text && TextLibrary.find((x) => r.text.replace(/[，。、！？；：\s]/g,'').startsWith(x.text.replace(/[，。、！？；：\s]/g,'')));
       return hit ? [hit.id] : [];
     }))];
     const doneItems = recs.flatMap((r) => {
       if (r.parsed && r.parsed.length) return r.parsed;
-      const hit = r.text && TextLibrary.find((x) => r.text.startsWith(x.text.replace(/。$/, '')));
+      const hit = r.text && TextLibrary.find((x) => r.text.replace(/[，。、！？；：\s]/g,'').startsWith(x.text.replace(/[，。、！？；：\s]/g,'')));
       return hit ? PinyinParser.parsePinyinText(hit.pinyin).items : [];
     });
     const cov = Coverage.compute(doneItems);
