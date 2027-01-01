@@ -6,43 +6,11 @@
   const statusEl = $('status'), listEl = $('list'), summaryEl = $('summary');
   const recordBtn = $('recordBtn'), stopBtn = $('stopBtn');
 
-  // ---------- IndexedDB ----------
-  const DB_NAME = 'novsky-voice-lab', STORE = 'recordings';
-  function openDb() {
-    return new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, 1);
-      req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id' });
-      let settled = false;
-      const timer = setTimeout(() => {
-        if (settled) return; settled = true;
-        reject(new Error('IndexedDB 打开超时'));
-      }, 8000);
-      req.onsuccess = () => {
-        if (settled) { try { req.result.close(); } catch (e) {} return; }
-        settled = true; clearTimeout(timer); resolve(req.result);
-      };
-      req.onerror = () => {
-        if (settled) return; settled = true; clearTimeout(timer); reject(req.error);
-      };
-      req.onblocked = () => { statusEl.textContent = '本地数据库被其他页面占用，请关闭其他页面后重试。'; };
-    });
-  }
-  async function dbOp(mode, fn) {
-    const db = await openDb();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE, mode);
-      const req = fn(tx.objectStore(STORE));
-      let result;
-      req.onsuccess = () => { result = req.result; };
-      req.onerror = () => reject(req.error);
-      tx.oncomplete = () => { db.close(); resolve(result); };
-      tx.onerror = () => { db.close(); reject(tx.error); };
-      tx.onabort = () => { db.close(); reject(tx.error || new Error('transaction aborted')); };
-    });
-  }
-  const dbAll = () => dbOp('readonly', (s) => s.getAll());
-  const dbPut = (rec) => dbOp('readwrite', (s) => s.put(rec));
-  const dbDelete = (id) => dbOp('readwrite', (s) => s.delete(id));
+  // ---------- IndexedDB (shared implementation: recorder/db.js) ----------
+  const _db = window.NovskyDb.createDb(indexedDB, () => {
+    statusEl.textContent = '本地数据库被其他页面占用，请关闭其他页面后重试。';
+  });
+  const dbAll = _db.dbAll, dbPut = _db.dbPut, dbDelete = _db.dbDelete;
 
   // ---------- Recording ----------
   let audioCtx = null, stream = null, processor = null, source = null;
