@@ -362,7 +362,7 @@
     else if (datasetView === 'all') rows = TextLibrary;
     else if (datasetView === 'done') rows = TextLibrary.filter((t) => doneIds.includes(t.id));
     else if (datasetView === 'long') {
-      const covered = new Set(doneItems.map((i) => i.syllable || i.raw));
+      const covered = new Set(doneItems.map((i) => i.raw));
       rows = (window.LongTexts || []).map((t) => {
         const pys = t.pinyin.split(' ');
         return Object.assign({}, t, { contribution: pys.filter((p) => !covered.has(p)).length, totalSyllables: new Set(pys).size });
