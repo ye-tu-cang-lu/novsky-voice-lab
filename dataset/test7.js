@@ -8,7 +8,7 @@ function fakeDb(behavior, capture) {
       if (behavior==='fail') { req.error=new Error('denied'); req.onerror&&req.onerror(); }
       else if (behavior==='blocked') { req.onblocked&&req.onblocked(); req.result=mkDb(); req.onsuccess&&req.onsuccess(); }
       else if (behavior==='slow') { setTimeout(()=>{ req.result=mkDb(); if(capture)capture.db=req.result; req.onsuccess&&req.onsuccess(); }, 30); }
-      else { req.result=mkDb(behavior); req.onsuccess&&req.onsuccess(); }
+      else { req.result=mkDb(behavior); if(capture)capture.db=req.result; req.onsuccess&&req.onsuccess(); }
     }, 1);
     return req;
   }};
@@ -39,8 +39,14 @@ function fakeDb(behavior, capture) {
   await new Promise(r=>setTimeout(r,60));
   ok('late success closes connection closed===true', capture.db && capture.db.closed===true);
   ok('promise settled exactly once', settlements===1);
-  ok('getAll failure rejects', await createDb(fakeDb('getAllFail')).dbAll().then(()=>false,()=>true));
-  ok('transaction abort rejects', await createDb(fakeDb('abort')).dbAll().then(()=>false,()=>true));
+  const capG={}; let setG=0;
+  const pG=createDb(fakeDb('getAllFail',capG)).dbAll(); pG.then(()=>setG++,()=>setG++);
+  ok('getAll failure rejects', await pG.then(()=>false,()=>true));
+  ok('getAll failure closed===true', capG.db && capG.db.closed===true);
+  ok('getAll settled once', setG===1);
+  const capA={};
+  ok('transaction abort rejects', await createDb(fakeDb('abort',capA)).dbAll().then(()=>false,()=>true));
+  ok('abort closed===true', capA.db && capA.db.closed===true);
   console.log(`RESULT7 pass=${pass} fail=${fail} (真实 db.js 实现，fake IndexedDB；浏览器真机异常提示 NOT_VERIFIED)`);
   process.exit(fail?1:0);
 })();
