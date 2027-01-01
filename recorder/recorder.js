@@ -403,7 +403,7 @@
       if (idx < 0) idx = base.indexOf('v');
       if (idx < 0) return base;
       return (base.slice(0, idx) + marks[base[idx]][tone - 1] + base.slice(idx + 1)).replace('v', 'ü');
-    }).join(' ');
+    }).join('  ');
   }
   document.querySelectorAll('[data-view]').forEach((b) => { b.onclick = () => { datasetView = b.dataset.view; renderDataset(); }; });
   const onlyUnEl = document.getElementById('onlyUnrecorded');
