@@ -24,7 +24,9 @@
     var recs = await db.dbAll();
     var units = {}, dict = dictFromLibrary();
     for (var r of recs) {
-      if (r.checkpoint || !r.wav || !r.pinyin) continue;
+      if (r.checkpoint || !r.wav) continue;
+      if (!r.pinyin && r.text) { var hit = (window.TextLibrary || []).find(function (x) { return r.text.startsWith(x.text.replace(/。$/, '')); }); if (hit) r = Object.assign({}, r, { pinyin: hit.pinyin }); }
+      if (!r.pinyin) continue;
       var pys = r.pinyin.split(' ').filter(Boolean);
       var chars = (r.text || '').replace(/[，。、！？；：「」『』（）\s]/g, '').split('');
       chars.forEach(function (c, i) { if (pys[i]) dict[c] = pys[i]; });
