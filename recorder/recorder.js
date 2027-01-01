@@ -184,7 +184,13 @@
   let datasetView = 'recommended';
   async function renderDataset() {
     if (!window.TextLibrary) return;
-    const recs = await dbAll().catch(() => []);
+    let recs;
+    try { recs = await dbAll(); }
+    catch (e) {
+      const el = document.getElementById('coverage');
+      if (el) el.textContent = '本地数据库读取失败（' + (e && e.name || e) + '），覆盖率暂不可用，已有录音未受影响。';
+      return;
+    }
     const doneIds = [...new Set(recs.map((r) => r.textId).filter(Boolean))];
     const doneItems = recs.flatMap((r) => r.parsed || []);
     const cov = Coverage.compute(doneItems);
