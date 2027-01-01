@@ -76,8 +76,13 @@
     const wordOverrides = {};
     if (overrides && overrides.byWord) {
       for (const [word, posMap] of Object.entries(overrides.byWord)) {
-        const idx = String(text).indexOf(word);
-        if (idx >= 0) for (const [pos, py] of Object.entries(posMap)) wordOverrides[idx + +pos] = py;
+        let from = 0;
+        while (true) {
+          const idx = String(text).indexOf(word, from);
+          if (idx < 0) break;
+          for (const [pos, py] of Object.entries(posMap)) wordOverrides[idx + +pos] = py;
+          from = idx + word.length;
+        }
       }
     }
     chars.forEach((ch, idx) => {

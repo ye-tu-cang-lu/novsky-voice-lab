@@ -16,7 +16,7 @@
     f:'a o ei ou an en ang eng u',
     d:'a e ai ei ao ou an en ang eng i ie iao iu ian ing u uo ui un ong',
     t:'a e ai ao ou an ang eng i ie iao ian ing u uo ui un ong',
-    n:'a e ai ei ao ou an en ang eng i ia ie iao iu ian iang in ing ü üe u uo ui un ong',
+    n:'a e ai ei ao ou an en ang eng i ie iao iu ian iang in ing ü üe u uo ui un ong',
     l:'a e ai ei ao ou an ang eng i ia ie iao iu ian iang in ing ü üe u uo ui un ong',
     g:'a e ai ei ao ou an en ang eng u ua uo uai ui uan un uang ong',
     k:'a e ai ao ou an en ang eng u ua uo uai ui uan un uang ong',
