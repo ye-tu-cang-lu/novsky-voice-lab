@@ -66,6 +66,38 @@
     }
     return { units: units, dict: dict };
   }
+
+  // Initial/final fallback: compose missing syllable from initial head + final body.
+  function splitSyllable(py) {
+    var base = py.replace(/[1-5]$/, '').replace(/r$/, '');
+    var m = base.match(/^(zh|ch|sh|[bpmfdtnlgkhjqxrzcs])?(.*)$/);
+    var ini = m[1] || '', fin = m[2];
+    // y/w spelling to underlying final
+    var ymap = { i: 'i', ia: 'ia', ie: 'ie', iao: 'iao', iu: 'iu', ian: 'ian', iang: 'iang', in: 'in', ing: 'ing', iong: 'iong' };
+    if (!ini && base[0] === 'y') fin = ymap[base.slice(1)] || base.slice(1);
+    if (!ini && base[0] === 'w') fin = { u: 'u', a: 'ua', o: 'uo', ai: 'uai', ei: 'ui', an: 'uan', en: 'un', ang: 'uang' }[base.slice(1)] || base.slice(1);
+    if (/^[jqx]$/.test(ini) && fin[0] === 'u') fin = 'v' + fin.slice(1);
+    return { ini: ini, fin: fin };
+  }
+  function composeUnit(units, py) {
+    var sp = splitSyllable(py);
+    var keys = Object.keys(units);
+    function find(pred) { var k = keys.filter(pred)[0]; return k ? units[k] : null; }
+    var finBuf = find(function (k) { return splitSyllable(k).fin === sp.fin && !splitSyllable(k).ini; }) ||
+                 find(function (k) { return splitSyllable(k).fin === sp.fin; });
+    if (!finBuf) return null;
+    if (!sp.ini) return finBuf;
+    var iniBuf = find(function (k) { return splitSyllable(k).ini === sp.ini; });
+    if (!iniBuf) return finBuf;
+    var sr = finBuf.sampleRate;
+    var headLen = Math.min(Math.floor(sr * 0.07), Math.floor(iniBuf.length * 0.3));
+    var bodyStart = Math.floor(finBuf.length * 0.25);
+    var out = ac().createBuffer(1, headLen + (finBuf.length - bodyStart), sr);
+    var od = out.getChannelData(0), id = iniBuf.getChannelData(0), fd = finBuf.getChannelData(0);
+    for (var i = 0; i < headLen; i++) od[i] = id[i] * (i / headLen * 0.5 + 0.5);
+    for (var j = bodyStart; j < finBuf.length; j++) od[headLen + j - bodyStart] = fd[j];
+    return out;
+  }
   speakBtn.addEventListener('click', async function () {
     var text = textEl.value.trim();
     if (!text) { statusEl.textContent = '请先输入文字。'; return; }
@@ -77,7 +109,7 @@
       chars.forEach(function (c) {
         var py = loaded.dict[c];
         var buf = py && (loaded.units[py] || loaded.units[py.replace(/[1-5]$/, '') + '5'] ||
-          Object.keys(loaded.units).filter(function (k) { return k.replace(/[1-5]$/, '') === py.replace(/[1-5]$/, ''); }).map(function (k) { return loaded.units[k]; })[0]);
+          Object.keys(loaded.units).filter(function (k) { return k.replace(/[1-5]$/, '') === py.replace(/[1-5]$/, ''); }).map(function (k) { return loaded.units[k]; })[0] || composeUnit(loaded.units, py));
         if (buf) seq.push(buf); else missing.push(c);
       });
       if (!seq.length) { statusEl.textContent = '采集录音里没有这些字的音节：' + missing.join('') + '。先录对应句子再试。'; return; }
