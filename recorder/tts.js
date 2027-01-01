@@ -134,6 +134,7 @@
       var t = ac().currentTime + 0.05, missing = [];
       chars.forEach(function (c) {
         var py = dict[c];
+        if (!py && window.pinyinPro) { var arr = window.pinyinPro.pinyin(c, { toneType: 'num', type: 'array' }); if (arr && arr[0] && arr[0] !== c) py = arr[0]; }
         if (!py) { missing.push(c); return; }
         var tone = parseInt(py.slice(-1)) || 5;
         var base = f0 * [1, 1.15, 1.05, 0.9, 1.2, 1][tone] || f0;
