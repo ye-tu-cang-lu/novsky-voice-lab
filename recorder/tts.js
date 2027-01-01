@@ -120,9 +120,10 @@
     statusEl.textContent = '读取采集录音中…';
     try {
       var loaded = await loadUnits();
-      var chars = text.replace(/[，。、！？；：「」『』（）\s]/g, '').split('');
+      var chars = text.replace(/[「」『』（）\s]/g, '').split('');
       var missing = [], seq = [];
       chars.forEach(function (c) {
+        if ('，。、！？；：'.indexOf(c) >= 0) { seq.push({ pause: c === '、' || c === '，' ? 0.18 : 0.32 }); return; }
         var py = loaded.dict[c];
         var buf = py && (loaded.units[py] || loaded.units[py.replace(/[1-5]$/, '') + '5'] ||
           Object.keys(loaded.units).filter(function (k) { return k.replace(/[1-5]$/, '') === py.replace(/[1-5]$/, ''); }).map(function (k) { return loaded.units[k]; })[0] || composeUnit(loaded.units, py));
@@ -131,23 +132,27 @@
       if (!seq.length) { statusEl.textContent = '采集录音里没有这些字的音节：' + missing.join('') + '。先录对应句子再试。'; return; }
       var t = ac().currentTime + 0.05;
       seq.forEach(function (item) {
+        if (item.pause) { t += item.pause; return; }
         var buf = item.buf;
         var src = ac().createBufferSource(); src.buffer = buf;
+        // Duration normalization: target ~0.30s per syllable.
+        var baseRate = Math.max(0.75, Math.min(1.5, buf.duration / 0.30));
+        src.playbackRate.value = baseRate;
         // Tone contour via pitch ramp when unit tone does not match target.
         if (!item.exact) {
           var curves = { 1: [1.12, 1.12], 2: [0.95, 1.22], 3: [1.0, 0.82], 4: [1.22, 0.8], 5: [0.95, 0.92] };
           var cv = curves[item.tone] || [1, 1];
-          src.playbackRate.setValueAtTime(cv[0], t);
-          src.playbackRate.linearRampToValueAtTime(cv[1], t + buf.duration);
+          src.playbackRate.setValueAtTime(cv[0] * baseRate, t);
+          src.playbackRate.linearRampToValueAtTime(cv[1] * baseRate, t + buf.duration / baseRate);
         }
         var g = ac().createGain();
         g.gain.setValueAtTime(0, t);
-        g.gain.linearRampToValueAtTime(1, t + 0.015);
-        g.gain.setValueAtTime(1, Math.max(t + 0.015, t + buf.duration - 0.02));
-        g.gain.linearRampToValueAtTime(0, t + buf.duration);
+        g.gain.linearRampToValueAtTime(1, t + 0.03);
+        g.gain.setValueAtTime(1, Math.max(t + 0.03, t + buf.duration / src.playbackRate.value - 0.03));
+        g.gain.linearRampToValueAtTime(0, t + buf.duration / src.playbackRate.value);
         src.connect(g).connect(ac().destination);
         src.start(t); playing.push(src);
-        t += buf.duration * 0.92;
+        t += Math.max(0.16, Math.min(0.42, buf.duration / src.playbackRate.value)) * 0.94;
       });
       statusEl.textContent = '音节库 ' + Object.keys(loaded.units).length + ' 个 · 用你的采集录音朗读 ' + seq.length + ' 字' + (missing.length ? '，缺音节跳过：' + missing.join('') : '') + '。';
     } catch (e) { statusEl.textContent = '朗读失败：' + e.message; }
