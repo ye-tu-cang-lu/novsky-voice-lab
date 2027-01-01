@@ -40,7 +40,7 @@
   <section class="card">
     <div class="row space">
       <h2>我的录音</h2>
-      <button id="exportAllBtn" type="button" class="btn">批量导出 WAV</button>
+      <button id="exportAllBtn" type="button" class="btn">批量导出 ZIP</button>
     </div>
     <p id="summary" class="sub">共 0 条</p><p id="exportStatus" class="sub"></p>
     <ul id="list" class="list"></ul>
@@ -62,6 +62,7 @@
 
   <section class="card note">
     <h2>数据说明</h2>
+    <p>录音中按系统返回键可能直接离开页面，未必出现确认弹窗。页面会尝试自动保存，但不保证每次都成功。重新进入后请检查录音记录；如显示待重试，请先完成重试。</p>
     <p>录音设计为保存在本机浏览器 IndexedDB 中，导出由用户手动触发。删除单条在列表里点「删除」；清除浏览器数据会一并删掉未导出的录音，请及时导出备份。</p>
   </section>
 </main>

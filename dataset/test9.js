@@ -17,8 +17,8 @@ t('export empty fail',!R.exportCheck({id:'r1',wav:{size:0,type:'audio/wav'}}).ok
 t('export type fail',!R.exportCheck({id:'r1',wav:{size:10,type:'text/plain'}}).ok);
 t('stopping guard',/if \(!recording \|\| saveState\.stopping\) return/.test(src));
 t('checkpoint 5s',/setInterval\(saveCheckpoint, 5000\)/.test(src));
-t('checkpoint delete on save',/dbDelete\(R\.CHECKPOINT_ID\)/.test(src));
-t('pending retry same rec',/attemptStop(FromChunks|Save)/.test(src)&&/dbPut\(saveState\.pendingRec\)/.test(src));
+t('checkpoint delete on save',/coordinateStopSave/.test(src)&&/dbDelete/.test(src));
+t('pending retry same rec',/coordinateRetrySave/.test(src));
 t('beforeunload pending',/beforeunload/.test(src));
 t('export unconfirmed note',/未确认落盘/.test(src));
 t('html elements',/checkpointArea/.test(html)&&/retryBtn/.test(html)&&/recTime/.test(html)&&/levelVal/.test(html));

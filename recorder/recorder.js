@@ -27,10 +27,11 @@
   const R = window.NovskyReliability;
 
   async function startRecording() {
-    const reason = R.startBlockReason({ recording, starting: startState.starting, stopping: saveState.stopping, pendingRec: saveState.pendingRec, pendingRaw: saveState.pendingRaw, checkpointRec, initialized });
+    const reason = R.startBlockReason({ recording, starting: startState.starting, stopping: saveState.stopping, retrying: saveState.retrying, pendingRec: saveState.pendingRec, pendingRaw: saveState.pendingRaw, checkpointRec, initialized });
     if (reason) {
       statusEl.textContent = reason === 'init' ? '正在检查本地录音，请稍候再开始。'
         : reason === 'checkpoint' ? '有未完成录音检查点，请先在下方恢复或放弃检查点，再开始新录音。'
+        : reason === 'retrying' ? '正在重试保存上一条录音，请等保存完成后再开始新录音。'
         : reason === 'pending' ? '上一条录音尚未保存成功，请先点「重试保存」，保存成功后再开始新录音。'
         : reason === 'starting' ? '正在启动录音，请勿重复点击。' : '正在停止/保存上一条录音，请稍候再开始。';
       return;
@@ -90,12 +91,9 @@
       const wav=AudioTools.encodeWav(samples,currentSampleRate);
       rec={id:R.CHECKPOINT_ID,checkpoint:true,recoveryId:currentRecoveryId,createdAt:new Date().toISOString(),text:$('promptText').value.trim(),textId:window.__currentText?window.__currentText.id:null,pinyin:window.__currentText?window.__currentText.pinyin:null,parsed:window.__currentText?PinyinParser.parsePinyinText(window.__currentText.pinyin).items:[],sampleRate:currentSampleRate,durationSec:+(total/currentSampleRate).toFixed(2),sizeBytes:wav.size,quality:AudioTools.quality(samples),parserVersion:'2.1',wav};
     }catch(e){statusEl.textContent='检查点写入失败：'+e.name+'。刷新/强制终止可能无法恢复当前录音。';return checkpointPromise;}
-    // Serialized: writes never overlap; stopRecording awaits checkpointPromise.
-    checkpointPromise=checkpointQueue.enqueue(async()=>{
-      try{await dbPut(rec);}
-      catch(e){statusEl.textContent='检查点写入失败：'+e.name+'。刷新/强制终止可能无法恢复当前录音。';throw e;}
-    });
-    checkpointPromise.catch(()=>{});
+    // Serialized via shared coordination; stopRecording awaits it.
+    checkpointPromise=R.coordinateCheckpointWrite({queue:checkpointQueue,dbPut,rec,
+      onError:(e)=>{statusEl.textContent='检查点写入失败：'+e.name+'。刷新/强制终止可能无法恢复当前录音。';}});
     return checkpointPromise;
   }
   async function stopRecording() {
@@ -108,6 +106,10 @@
     try {
       meta = {
         id: 'rec-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2, 10)),
+        // Persisted on the formal record: if checkpoint deletion fails
+        // after this save, reload recovery matches by recoveryId and
+        // must not create a second formal record from the checkpoint.
+        recoveryId: currentRecoveryId,
         createdAt: new Date().toISOString(),
         text: $('promptText').value.trim(),
         textId: window.__currentText ? window.__currentText.id : null,
@@ -115,7 +117,7 @@
         parserVersion: '2.1'
       };
     } catch (e) {
-      meta = { id: 'rec-' + Date.now(), createdAt: new Date().toISOString(), text: '', textId: null, pinyin: null, parserVersion: '2.1' };
+      meta = { id: 'rec-' + Date.now(), recoveryId: currentRecoveryId, createdAt: new Date().toISOString(), text: '', textId: null, pinyin: null, parserVersion: '2.1' };
     }
     // Full pipeline guarded in attemptStopFromChunks: sampleRate read,
     // checkpoint wait, resource cleanup, chunk merge / Float32Array alloc,
@@ -124,8 +126,8 @@
     // stopping is reset in its finally.
     let res;
     try {
-      res = await R.attemptStopFromChunks({
-        chunks, meta, state: saveState, dbPut,
+      res = await R.coordinateStopSave({
+        chunks, meta, state: saveState, dbPut, dbDelete,
         getSampleRate: () => currentSampleRate,
         waitCheckpoint: async () => { try { await checkpointPromise; } catch (e) {} },
         cleanup: async () => {
@@ -151,9 +153,7 @@
     const cleanupNote = R.cleanupWarning(res.cleanupErrors);
     if (res.ok) {
       $('retryBtn').hidden = true;
-      let delNote = '';
-      try { await dbDelete(R.CHECKPOINT_ID); } catch (e) { delNote = '但检查点删除失败：' + e.name + '，下次打开可能仍提示恢复，请勿重复恢复，可放弃检查点。'; }
-      statusEl.textContent = '已保存到本机：' + res.rec.durationSec + ' 秒，' + Math.round(res.rec.sizeBytes / 1024) + ' KB。' + cleanupNote + delNote;
+      statusEl.textContent = '已保存到本机：' + res.rec.durationSec + ' 秒，' + Math.round(res.rec.sizeBytes / 1024) + ' KB。' + cleanupNote + (res.delNote || '');
     } else if (res.tooShort) {
       statusEl.textContent = res.message + cleanupNote;
     } else {
@@ -205,17 +205,46 @@
     }
   }
 
+  let exporting = false;
   $('exportAllBtn').onclick = async () => {
-    const recs = R.filterFormal(await dbAll()).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    if (!recs.length) { statusEl.textContent = '没有可导出的录音。'; return; }
-    const lines = [];
-    recs.forEach((rec, i) => setTimeout(() => {
-      const chk = R.exportCheck(rec);
-      if (!chk.ok) { lines.push(rec.id + ' 失败：' + chk.reason + '（可在列表单条重试）'); }
-      else { try { AudioTools.download(rec.wav, chk.filename); lines.push(chk.id + ' 已触发下载 ' + chk.size + 'B ' + chk.type + '（未确认落盘）'); } catch (e) { lines.push(chk.id + ' 失败：' + e.name + '（可在列表单条重试）'); } }
-      $('exportStatus').textContent = lines.join('；');
-    }, i * 400));
-    statusEl.textContent = '正在批量导出 ' + recs.length + ' 个 WAV，下载触发不等于已保存到设备，请逐条确认。';
+    // WebView blocks/throttles multiple programmatic downloads (only some
+    // WAVs landed), so batch export packs everything into ONE ZIP and
+    // triggers exactly one download. Single-item export is unchanged.
+    if (exporting) return;
+    exporting = true;
+    $('exportAllBtn').disabled = true;
+    try {
+      let recs;
+      try { recs = R.filterFormal(await dbAll()).sort((a, b) => a.createdAt.localeCompare(b.createdAt)); }
+      catch (e) { statusEl.textContent = '批量导出失败：读取本地录音失败（' + e.name + '）。已有录音未受影响。'; return; }
+      if (!recs.length) { statusEl.textContent = '没有可导出的录音。'; return; }
+      statusEl.textContent = '正在打包 ' + recs.length + ' 条录音为单个 ZIP…';
+      const res = await R.buildBatchZip(recs, async (rec) => new Uint8Array(await rec.wav.arrayBuffer()));
+      const failLines = res.failures.map((f) => f.id + ' 未打包：' + f.reason + '（可在列表单条重试）');
+      if (!res.ok) {
+        $('exportStatus').textContent = failLines.join('；');
+        statusEl.textContent = '批量导出失败：没有可打包的录音，未触发下载。';
+        return;
+      }
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const zipName = 'novsky-recordings-' + res.entries.length + '-' +
+        now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + '-' +
+        pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds()) + '.zip';
+      try { AudioTools.download(new Blob([res.zip], { type: 'application/zip' }), zipName); }
+      catch (e) {
+        statusEl.textContent = '批量导出失败：触发 ZIP 下载失败（' + e.name + '）。录音仍在本机，可重试或单条导出。';
+        return;
+      }
+      const lines = res.entries.map((en) => en.name + ' ' + en.size + 'B 已打包');
+      $('exportStatus').textContent = lines.concat(failLines).join('；');
+      statusEl.textContent = '已打包 ' + res.entries.length + ' 条录音为 ' + zipName + '（' + res.zipSize +
+        'B），单个 ZIP 已触发下载（未确认落盘），请到下载目录确认文件并解压核对条数。' +
+        (res.failures.length ? '另有 ' + res.failures.length + ' 条未打包，见下方。' : '');
+    } finally {
+      exporting = false;
+      $('exportAllBtn').disabled = false;
+    }
   };
 
   $('promptText').addEventListener('input', () => {
@@ -231,30 +260,34 @@
     if (document.hidden && recording) { statusEl.textContent = '页面切到后台，录音自动停止并保存。'; stopRecording(); }
   });
   $('retryBtn').onclick = async () => {
-    if (saveState.pendingRaw) {
-      // Invalid stored sampleRate is temporarily unrecoverable: no temp
-      // AudioContext rate may impersonate the original; data kept untouched.
+    // Disable immediately against double-click; the shared mutex in
+    // coordinateRetrySave (state.retrying) is the real guard.
+    if (saveState.retrying) return;
+    $('retryBtn').disabled = true;
+    try {
+      // Shared coordination: pendingRaw re-encode / pendingRec same-id
+      // rewrite + checkpoint cleanup. Invalid stored sampleRate stays
+      // unrecoverable (no temp AudioContext rate impersonation).
       const raw = saveState.pendingRaw;
-      const res = await R.retryPendingRaw({
-        state: saveState, dbPut,
+      const res = await R.coordinateRetrySave({
+        state: saveState, dbPut, dbDelete,
         encode: (smp, sr) => AudioTools.encodeWav(smp, sr),
         quality: (smp) => AudioTools.quality(smp),
         verdict: (q, d) => AudioTools.verdict(q, d),
-        parse: () => raw.meta.pinyin ? PinyinParser.parsePinyinText(raw.meta.pinyin).items : []
+        parse: () => raw && raw.meta.pinyin ? PinyinParser.parsePinyinText(raw.meta.pinyin).items : []
       });
-      if (res.ok) { $('retryBtn').hidden = true; let delNote=''; try { await dbDelete(R.CHECKPOINT_ID); } catch (e) { delNote='但检查点删除失败：'+e.name+'，请勿重复恢复，可放弃检查点。'; } statusEl.textContent = '重试保存成功：' + res.rec.id + delNote; render(); renderDataset(); }
+      if (res.ok) { $('retryBtn').hidden = true; statusEl.textContent = '重试保存成功：' + res.rec.id + (res.delNote || ''); render(); renderDataset(); }
       else statusEl.textContent = res.message;
-      return;
+    } finally {
+      // Re-enable only if a pending recording still needs retrying.
+      $('retryBtn').disabled = !(saveState.pendingRaw || saveState.pendingRec);
     }
-    if (!saveState.pendingRec) return;
-    try { await dbPut(saveState.pendingRec); const id = saveState.pendingRec.id; saveState.pendingRec = null; $('retryBtn').hidden = true; let delNote=''; try { await dbDelete(R.CHECKPOINT_ID); } catch (e) { delNote='但检查点删除失败：'+e.name+'，请勿重复恢复，可放弃检查点。'; } statusEl.textContent = '重试保存成功：' + id + delNote; render(); renderDataset(); }
-    catch (e) { statusEl.textContent = '重试保存仍失败：' + e.name + '。录音仍保留，请勿关闭页面。'; }
   };
   $('recoverBtn').onclick = async () => {
     if (!checkpointRec || !recoverGuard.tryAcquire()) return;
     $('recoverBtn').disabled = true;
     try {
-      const res = await R.recoverCheckpoint({
+      const res = await R.coordinateRecover({
         checkpointRec, dbPut, dbDelete, dbAll,
         verdict: (q, d) => AudioTools.verdict(q, d)
       });
@@ -278,7 +311,7 @@
     await dbDelete(R.CHECKPOINT_ID); checkpointRec = null; checkpointDeleteFailed = false; $('recoverBtn').disabled = false; showCheckpoint();
     statusEl.textContent = '已放弃检查点，正式录音未受影响。';
   };
-  window.addEventListener('beforeunload', (e) => { if (R.shouldWarnBeforeUnload({ recording, stopping: saveState.stopping, pendingRec: saveState.pendingRec, pendingRaw: saveState.pendingRaw })) { e.preventDefault(); e.returnValue = '有未保存录音，关闭可能丢失。'; } });
+  window.addEventListener('beforeunload', (e) => { if (R.shouldWarnBeforeUnload({ recording, stopping: saveState.stopping, pendingRec: saveState.pendingRec, pendingRaw: saveState.pendingRaw, retrying: saveState.retrying })) { e.preventDefault(); e.returnValue = '有未保存录音，关闭可能丢失。'; } });
   render();
   renderDataset();
 
