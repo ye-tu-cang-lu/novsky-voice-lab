@@ -12,9 +12,18 @@
     return new Promise((resolve, reject) => {
       const req = indexedDB.open(DB_NAME, 1);
       req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id' });
-      const timer = setTimeout(() => reject(new Error('IndexedDB 打开超时')), 8000);
-      req.onsuccess = () => { clearTimeout(timer); resolve(req.result); };
-      req.onerror = () => { clearTimeout(timer); reject(req.error); };
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return; settled = true;
+        reject(new Error('IndexedDB 打开超时'));
+      }, 8000);
+      req.onsuccess = () => {
+        if (settled) { try { req.result.close(); } catch (e) {} return; }
+        settled = true; clearTimeout(timer); resolve(req.result);
+      };
+      req.onerror = () => {
+        if (settled) return; settled = true; clearTimeout(timer); reject(req.error);
+      };
       req.onblocked = () => { statusEl.textContent = '本地数据库被其他页面占用，请关闭其他页面后重试。'; };
     });
   }
