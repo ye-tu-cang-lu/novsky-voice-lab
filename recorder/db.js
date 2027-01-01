@@ -33,7 +33,7 @@
         const req = fn(tx.objectStore(STORE));
         let result;
         req.onsuccess = () => { result = req.result; };
-        req.onerror = () => reject(req.error);
+        req.onerror = () => { db.close(); reject(req.error); };
         tx.oncomplete = () => { db.close(); resolve(result); };
         tx.onerror = () => { db.close(); reject(tx.error); };
         tx.onabort = () => { db.close(); reject(tx.error || new Error('transaction aborted')); };
