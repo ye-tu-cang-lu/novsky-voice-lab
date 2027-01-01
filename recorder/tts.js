@@ -21,7 +21,7 @@
   }
   async function loadUnits() {
     var db = window.NovskyDb.createDb(window.indexedDB);
-    var recs = await db.dbAll();
+    var recs = (await db.dbAll()).sort(function (a, b) { return (a.source === 'pack' ? 0 : 1) - (b.source === 'pack' ? 0 : 1); });
     var units = {}, dict = dictFromLibrary();
     for (var r of recs) {
       if (r.checkpoint || !r.wav) continue;
@@ -261,6 +261,69 @@
       src.start(); playing.push(src);
       statusEl.textContent = '已转换播放：系统基频约 ' + Math.round(sysF0) + 'Hz → 你的约 ' + Math.round(userF0) + 'Hz（变调比 ' + ratio.toFixed(2) + '）。';
     } catch (e) { statusEl.textContent = '录制转换失败：' + e.message; }
+  });
+
+  // Voice pack export/import (store-method ZIP, local only).
+  var packExportBtn = document.getElementById('packExportBtn');
+  var packImportInput = document.getElementById('packImportInput');
+  function wavBytes(buf) {
+    return window.AudioTools.encodeWav(buf.getChannelData(0), buf.sampleRate).arrayBuffer();
+  }
+  if (packExportBtn) packExportBtn.addEventListener('click', async function () {
+    try {
+      statusEl.textContent = '打包音源包中…';
+      var loaded = await loadUnits();
+      var entries = [], unitsMeta = [];
+      for (var key of Object.keys(loaded.units)) {
+        var sp = splitSyllable(key);
+        var kind = sp.ini && sp.fin === key.replace(/[1-5]$/,'').slice(sp.ini.length) ? 'syllables' : 'syllables';
+        var file = kind + '/' + key + '.wav';
+        var bytes = new Uint8Array(await wavBytes(loaded.units[key]));
+        entries.push({ name: file, data: bytes });
+        unitsMeta.push({ id: key, kind: kind, pinyin: key, file: file, durationSec: +loaded.units[key].duration.toFixed(3), quality: 'self-recorded' });
+      }
+      var manifest = { format: 'novsky-voice-pack', version: 1, type: 'full', sampleRate: ac().sampleRate, license: 'personal-local-only', units: unitsMeta };
+      entries.unshift({ name: 'manifest.json', data: new TextEncoder().encode(JSON.stringify(manifest, null, 1)) });
+      var zip = window.NovskyReliability.buildStoreZip(entries);
+      var blob = zip instanceof Blob ? zip : new Blob([zip], { type: 'application/zip' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'novsky-voice-pack.zip'; a.click();
+      statusEl.textContent = '已导出音源包：' + unitsMeta.length + ' 个单元。';
+    } catch (e) { statusEl.textContent = '导出失败：' + e.message; }
+  });
+  function parseStoreZip(buf) {
+    var view = new DataView(buf), out = {}, off = 0;
+    while (off + 30 <= buf.byteLength && view.getUint32(off, true) === 0x04034b50) {
+      var method = view.getUint16(off + 8, true);
+      var size = view.getUint32(off + 18, true);
+      var nameLen = view.getUint16(off + 26, true);
+      var extraLen = view.getUint16(off + 28, true);
+      var name = new TextDecoder().decode(new Uint8Array(buf, off + 30, nameLen));
+      var dataOff = off + 30 + nameLen + extraLen;
+      if (method !== 0) throw new Error('仅支持 store 方法 ZIP：' + name);
+      out[name] = buf.slice(dataOff, dataOff + size);
+      off = dataOff + size;
+    }
+    return out;
+  }
+  if (packImportInput) packImportInput.addEventListener('change', async function () {
+    var file = packImportInput.files[0];
+    if (!file) return;
+    try {
+      statusEl.textContent = '导入音源包中…';
+      var files = parseStoreZip(await file.arrayBuffer());
+      var manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
+      if (manifest.format !== 'novsky-voice-pack') throw new Error('不是 NOVSKY 音源包');
+      var db = window.NovskyDb.createDb(window.indexedDB);
+      var count = 0;
+      for (var u of manifest.units) {
+        if (!files[u.file]) continue;
+        await db.dbPut({ id: 'pack-' + u.id, source: 'pack', text: '', textId: null, pinyin: u.pinyin, parsed: [], createdAt: new Date().toISOString(), durationSec: u.durationSec || 0, sizeBytes: files[u.file].byteLength, sampleRate: manifest.sampleRate, wav: new Blob([files[u.file]], { type: 'audio/wav' }) });
+        count++;
+      }
+      statusEl.textContent = '已导入音源包 ' + count + ' 个单元（自录优先）。';
+    } catch (e) { statusEl.textContent = '导入失败：' + e.message; }
+    packImportInput.value = '';
   });
   stopBtn.addEventListener('click', function () {
     playing.forEach(function (s) { try { s.stop(); } catch (e) {} }); playing = [];
