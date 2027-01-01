@@ -101,6 +101,58 @@
     u.lang = 'zh-CN'; speechSynthesis.speak(u);
     statusEl.textContent = '系统语音朗读中（非你的音色）。';
   });
+
+  // DSP timbre conversion: formant synth source + user pitch/formant stats from recordings.
+  var dspBtn = document.getElementById('ttsDspBtn');
+  function estimateF0(data, sr) {
+    var best = 0, bestLag = 0;
+    var minLag = Math.floor(sr / 300), maxLag = Math.floor(sr / 70);
+    var seg = data.slice(Math.floor(data.length / 3), Math.floor(data.length / 3) + sr / 2);
+    for (var lag = minLag; lag <= maxLag; lag++) {
+      var sum = 0;
+      for (var i = 0; i + lag < seg.length; i += 2) sum += seg[i] * seg[i + lag];
+      if (sum > best) { best = sum; bestLag = lag; }
+    }
+    return bestLag ? sr / bestLag : 120;
+  }
+  if (dspBtn) dspBtn.addEventListener('click', async function () {
+    var text = textEl.value.trim();
+    if (!text) { statusEl.textContent = '请先输入文字。'; return; }
+    statusEl.textContent = '分析你的音色中…';
+    try {
+      var db = window.NovskyDb.createDb(window.indexedDB);
+      var recs = (await db.dbAll()).filter(function (r) { return !r.checkpoint && r.wav; });
+      var f0 = 120;
+      if (recs.length) {
+        var buf0 = await ac().decodeAudioData(await recs[recs.length - 1].wav.arrayBuffer());
+        f0 = estimateF0(buf0.getChannelData(0), buf0.sampleRate);
+      }
+      var dict = dictFromLibrary();
+      var chars = text.replace(/[，。、！？；：「」『』（）\s]/g, '').split('');
+      var t = ac().currentTime + 0.05, missing = [];
+      chars.forEach(function (c) {
+        var py = dict[c];
+        if (!py) { missing.push(c); return; }
+        var tone = parseInt(py.slice(-1)) || 5;
+        var base = f0 * [1, 1.15, 1.05, 0.9, 1.2, 1][tone] || f0;
+        var dur = 0.32;
+        var osc = ac().createOscillator(); osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(base * (tone === 2 ? 0.9 : 1), t);
+        osc.frequency.linearRampToValueAtTime(base * (tone === 2 ? 1.2 : tone === 4 ? 0.75 : tone === 3 ? 0.85 : 1), t + dur);
+        var f1 = ac().createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = 730; f1.Q.value = 4;
+        var f2 = ac().createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 1090; f2.Q.value = 6;
+        var g = ac().createGain();
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(0.5, t + 0.03);
+        g.gain.setValueAtTime(0.5, t + dur - 0.05);
+        g.gain.linearRampToValueAtTime(0, t + dur);
+        osc.connect(f1); osc.connect(f2); f1.connect(g); f2.connect(g); g.connect(ac().destination);
+        osc.start(t); osc.stop(t + dur); playing.push(osc);
+        t += dur;
+      });
+      statusEl.textContent = 'DSP 合成朗读（你的基频约 ' + Math.round(f0) + 'Hz）' + (missing.length ? '，缺字跳过：' + missing.join('') : '') + '。近似音色，非原声拼接。';
+    } catch (e) { statusEl.textContent = 'DSP 朗读失败：' + e.message; }
+  });
   stopBtn.addEventListener('click', function () {
     playing.forEach(function (s) { try { s.stop(); } catch (e) {} }); playing = [];
     if ('speechSynthesis' in window) speechSynthesis.cancel();
