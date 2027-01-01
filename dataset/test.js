@@ -2,7 +2,7 @@ const Parser=require('./pinyin-parser.js'), Coverage=require('./coverage.js'), O
 let pass=0,fail=0;
 function eq(name,got,want){const g=JSON.stringify(got),w=JSON.stringify(want);if(g===w){pass++;console.log('PASS',name,g)}else{fail++;console.log('FAIL',name,'got',g,'want',w)}}
 // initials/finals/tones
-eq('zh',Parser.parseSyllable('zhong1'),{raw:'zhong1',syllable:'zhong',initial:'zh',final:'ong',tone:1,valid:true});
+eq('zh',Parser.parseSyllable('zhong1'),{raw:'zhong1',syllable:'zhong',initial:'zh',final:'ong',tone:1,valid:true,erhua:false});
 eq('ch tone mark',Parser.parseSyllable('chá').tone,2);
 eq('sh',Parser.parseSyllable('shui3').initial,'sh');
 eq('zero initial',Parser.parseSyllable('ai4').initial,'');
