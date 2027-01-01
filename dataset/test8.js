@@ -4,4 +4,15 @@ const hua=P.parseSyllable('hua1r'); ok('花儿 hua1r erhua, syllable hua', hua.e
 const hui=P.parseSyllable('hui4r'); ok('一会儿 hui4r erhua', hui.erhua===true&&hui.syllable==='hui');
 const er=P.parseSyllable('er2'); ok('儿童 er2 independent, not erhua', er.erhua===false&&er.syllable==='er'&&er.valid);
 ok('erhua not counted as er syllable', hua.syllable!=='er'&&hui.syllable!=='er');
+const Coverage=require('./coverage.js');
+const items=t=>P.parsePinyinText(t).items;
+const covErhua=Coverage.compute(items('hua1r hui4r'));
+ok('erhua coverage: er not counted', !covErhua.syllables.covered.includes('er'));
+ok('erhua coverage: hua/hui counted', covErhua.syllables.covered.includes('hua')&&covErhua.syllables.covered.includes('hui'));
+const covEr=Coverage.compute(items('er2 er3'));
+ok('independent er counted', covEr.syllables.covered.includes('er'));
+const covMix=Coverage.compute(items('hua1r hui4r er2 er3'));
+ok('mixed: er once, hua/hui present', covMix.syllables.covered.filter(x=>x==='er').length===1&&covMix.syllables.covered.includes('hua'));
+console.log('coverage erhua syllables',covErhua.syllables.covered.join(','));
+console.log('coverage mixed syllables',covMix.syllables.covered.join(','));
 console.log(`RESULT8 pass=${pass} fail=${fail}`);process.exit(fail?1:0);
