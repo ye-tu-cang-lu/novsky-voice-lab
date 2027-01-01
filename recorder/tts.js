@@ -153,6 +153,47 @@
       statusEl.textContent = 'DSP 合成朗读（你的基频约 ' + Math.round(f0) + 'Hz）' + (missing.length ? '，缺字跳过：' + missing.join('') : '') + '。近似音色，非原声拼接。';
     } catch (e) { statusEl.textContent = 'DSP 朗读失败：' + e.message; }
   });
+
+  // Capture system TTS via microphone (user-authorized), then DSP-convert toward user timbre.
+  var capBtn = document.getElementById('ttsCapBtn');
+  if (capBtn) capBtn.addEventListener('click', async function () {
+    var text = textEl.value.trim();
+    if (!text) { statusEl.textContent = '请先输入文字。'; return; }
+    if (!('speechSynthesis' in window)) { statusEl.textContent = '此浏览器不支持系统语音。'; return; }
+    try {
+      statusEl.textContent = '请允许麦克风，系统朗读将被录下转换。保持安静，音量开大。';
+      var stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      var rec = new MediaRecorder(stream);
+      var chunks = [];
+      rec.ondataavailable = function (e) { chunks.push(e.data); };
+      var done = new Promise(function (res) { rec.onstop = res; });
+      rec.start();
+      var u = new SpeechSynthesisUtterance(text); u.lang = 'zh-CN';
+      u.onend = function () { setTimeout(function () { rec.stop(); }, 300); };
+      u.onerror = function () { rec.stop(); };
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+      statusEl.textContent = '录制系统朗读中…';
+      await done;
+      stream.getTracks().forEach(function (tr) { tr.stop(); });
+      var blob = new Blob(chunks, { type: rec.mimeType });
+      var buf = await ac().decodeAudioData(await blob.arrayBuffer());
+      // user F0 from recordings
+      var db = window.NovskyDb.createDb(window.indexedDB);
+      var recs = (await db.dbAll()).filter(function (r) { return !r.checkpoint && r.wav; });
+      var userF0 = 120, sysF0 = estimateF0(buf.getChannelData(0), buf.sampleRate);
+      if (recs.length) {
+        var b0 = await ac().decodeAudioData(await recs[recs.length - 1].wav.arrayBuffer());
+        userF0 = estimateF0(b0.getChannelData(0), b0.sampleRate);
+      }
+      var ratio = Math.max(0.6, Math.min(1.6, userF0 / (sysF0 || userF0)));
+      var src = ac().createBufferSource(); src.buffer = buf; src.playbackRate.value = ratio;
+      var eq = ac().createBiquadFilter(); eq.type = 'peaking'; eq.frequency.value = 900; eq.Q.value = 0.8; eq.gain.value = 4;
+      var lp = ac().createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6500;
+      src.connect(eq); eq.connect(lp); lp.connect(ac().destination);
+      src.start(); playing.push(src);
+      statusEl.textContent = '已转换播放：系统基频约 ' + Math.round(sysF0) + 'Hz → 你的约 ' + Math.round(userF0) + 'Hz（变调比 ' + ratio.toFixed(2) + '）。';
+    } catch (e) { statusEl.textContent = '录制转换失败：' + e.message; }
+  });
   stopBtn.addEventListener('click', function () {
     playing.forEach(function (s) { try { s.stop(); } catch (e) {} }); playing = [];
     if ('speechSynthesis' in window) speechSynthesis.cancel();
