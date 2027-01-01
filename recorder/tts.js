@@ -21,7 +21,7 @@
   }
   async function loadUnits() {
     var db = window.NovskyDb.createDb(window.indexedDB);
-    var recs = (await db.dbAll()).sort(function (a, b) { return (a.source === 'pack' ? 0 : 1) - (b.source === 'pack' ? 0 : 1); });
+    var recs = (await db.dbAll()).sort(function (a, b) { return (a.source === 'pack' ? 1 : 0) - (b.source === 'pack' ? 1 : 0); }); // self-recorded first, first-wins index
     var units = {}, dict = dictFromLibrary();
     for (var r of recs) {
       if (r.checkpoint || !r.wav) continue;
