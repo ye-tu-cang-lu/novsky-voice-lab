@@ -22,7 +22,7 @@
     ['老师让我们认真完成作业。','lao3 shi1 rang4 wo3 men5 ren4 zhen1 wan2 cheng2 zuo4 ye4'],
     ['月亮升起来了，星星眨着眼睛。','yue4 liang4 sheng1 qi3 lai2 le5 xing1 xing5 zha3 zhe5 yan3 jing5'],
     ['弟弟把玩具放在桌子上面。','di4 di5 ba3 wan2 ju4 fang4 zai4 zhuo1 zi5 shang4 mian4'],
-    ['春天来了，花儿都开了。','chun1 tian1 lai2 le5 hua1 er2 dou1 kai1 le5'],
+    ['春天来了，花儿都开了。','chun1 tian1 lai2 le5 hua1r dou1 kai1 le5'],
     ['我们坐火车去北京旅游。','wo3 men5 zuo4 huo3 che1 qu4 bei3 jing1 lv3 you2'],
     ['小猫趴在沙发上睡觉。','xiao3 mao1 pa1 zai4 sha1 fa1 shang4 shui4 jiao4'],
     ['她唱歌的声音非常好听。','ta1 chang4 ge1 de5 sheng1 yin1 fei1 chang2 hao3 ting1'],
@@ -38,13 +38,14 @@
     ['雨停了，彩虹出现在天空。','yu3 ting2 le5 cai3 hong2 chu1 xian4 zai4 tian1 kong1'],
     ['我们应该珍惜时间，努力学习。','wo3 men5 ying1 gai1 zhen1 xi1 shi2 jian1 nu3 li4 xue2 xi2'],
     ['叔叔开车带我们去海边玩。','shu1 shu5 kai1 che1 dai4 wo3 men5 qu4 hai3 bian1 wan2'],
-    ['她每天晚上读一会儿书再睡觉。','ta1 mei3 tian1 wan3 shang4 du2 yi2 hui4 er5 shu1 zai4 shui4 jiao4'],
+    ['她每天晚上读一会儿书再睡觉。','ta1 mei3 tian1 wan3 shang4 du2 yi2 hui4r shu1 zai4 shui4 jiao4'],
     ['公园里的湖水清清的，倒映着蓝天。','gong1 yuan2 li3 de5 hu2 shui3 qing1 qing1 de5 dao4 ying4 zhe5 lan2 tian1'],
     ['他把信放进信封，贴上邮票。','ta1 ba3 xin4 fang4 jin4 xin4 feng1 tie1 shang4 you2 piao4'],
     ['小狗摇着尾巴跑过来。','xiao3 gou3 yao2 zhe5 wei3 ba5 pao3 guo4 lai2'],
     ['姐姐的头发又黑又长。','jie3 jie5 de5 tou2 fa4 you4 hei1 you4 chang2'],
     ['我们一起唱一首欢快的歌。','wo3 men5 yi4 qi3 chang4 yi4 shou3 huan1 kuai4 de5 ge1'],
-    ['太阳从东方升起，照亮大地。','tai4 yang2 cong2 dong1 fang1 sheng1 qi3 zhao4 liang4 da4 di4']
+    ['太阳从东方升起，照亮大地。','tai4 yang2 cong2 dong1 fang1 sheng1 qi3 zhao4 liang4 da4 di4'],
+    ['儿童的耳朵很灵敏。','er2 tong2 de5 er3 duo5 hen3 ling2 min3']
   ];
   return SENTENCES.map((s, i) => ({ id: 'text-' + String(i + 1).padStart(3, '0'), text: s[0], pinyin: s[1] }));
 });
