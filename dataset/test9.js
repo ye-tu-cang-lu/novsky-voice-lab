@@ -1,0 +1,26 @@
+'use strict';
+const fs=require('fs'),path=require('path');
+const R=require('../recorder/reliability.js');
+const src=fs.readFileSync(path.join(__dirname,'../recorder/recorder.js'),'utf8');
+const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+const db=fs.readFileSync(path.join(__dirname,'../recorder/db.js'),'utf8');
+let pass=0,fail=0;function t(n,c){c?pass++:fail++;console.log((c?'PASS ':'FAIL ')+n);}
+t('mic NotAllowed',/权限被拒绝/.test(R.micErrorMessage('NotAllowedError')));
+t('mic NotFound',/未找到/.test(R.micErrorMessage('NotFoundError')));
+t('mic NotReadable',/占用/.test(R.micErrorMessage('NotReadableError')));
+t('mic Security',/安全/.test(R.micErrorMessage('SecurityError')));
+t('mic other',/未知|Foo/.test(R.micErrorMessage('FooError')));
+t('checkpoint filter',R.filterFormal([{id:'a'},{id:'checkpoint-current',checkpoint:true}]).length===1);
+t('find checkpoint',R.findCheckpoint([{id:'x',checkpoint:true}]).id==='x');
+t('export ok',R.exportCheck({id:'r1',wav:{size:10,type:'audio/wav'}}).filename==='r1.wav');
+t('export empty fail',!R.exportCheck({id:'r1',wav:{size:0,type:'audio/wav'}}).ok);
+t('export type fail',!R.exportCheck({id:'r1',wav:{size:10,type:'text/plain'}}).ok);
+t('stopping guard',/if \(!recording \|\| saveState\.stopping\) return/.test(src));
+t('checkpoint 5s',/setInterval\(saveCheckpoint, 5000\)/.test(src));
+t('checkpoint delete on save',/dbDelete\(R\.CHECKPOINT_ID\)/.test(src));
+t('pending retry same rec',/attemptStop(FromChunks|Save)/.test(src)&&/dbPut\(saveState\.pendingRec\)/.test(src));
+t('beforeunload pending',/beforeunload/.test(src));
+t('export unconfirmed note',/未确认落盘/.test(src));
+t('html elements',/checkpointArea/.test(html)&&/retryBtn/.test(html)&&/recTime/.test(html)&&/levelVal/.test(html));
+t('db unchanged name/store/version',/DB_NAME = 'novsky-voice-lab', STORE = 'recordings'/.test(db)&&/indexedDB\.open\(DB_NAME, 1\)/.test(db));
+console.log(`test9 ${pass}/${pass+fail}`);process.exit(fail?1:0);

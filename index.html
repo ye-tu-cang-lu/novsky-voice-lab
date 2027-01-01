@@ -13,7 +13,7 @@
   <header class="topbar">
     <div>
       <h1>NOVSKY-VOICE-LAB</h1>
-      <p class="sub">个人音色采集 · 录音只保存在本机</p>
+      <p class="sub">个人音色采集 · 录音设计为保存在本机</p>
     </div>
     <span class="pill">离线可用</span>
   </header>
@@ -32,6 +32,9 @@
     </div>
     <p id="status" class="status" role="status">待机。点开始录音后允许麦克风权限。</p>
     <div class="meter"><div id="levelBar"></div></div>
+    <p class="sub">时长 <span id="recTime">0.0</span> 秒 · 音量 <span id="levelVal">0</span>%</p>
+    <div id="checkpointArea" hidden><p id="checkpointText" class="status"></p><div class="row"><button id="recoverBtn" type="button" class="btn">恢复未完成录音</button><button id="discardCheckpointBtn" type="button" class="btn">放弃检查点</button></div></div>
+    <button id="retryBtn" type="button" class="btn" hidden>重试保存</button>
   </section>
 
   <section class="card">
@@ -39,7 +42,7 @@
       <h2>我的录音</h2>
       <button id="exportAllBtn" type="button" class="btn">批量导出 WAV</button>
     </div>
-    <p id="summary" class="sub">共 0 条</p>
+    <p id="summary" class="sub">共 0 条</p><p id="exportStatus" class="sub"></p>
     <ul id="list" class="list"></ul>
   </section>
 
@@ -59,7 +62,7 @@
 
   <section class="card note">
     <h2>数据说明</h2>
-    <p>录音保存在这台设备的浏览器 IndexedDB 里，不上传云端、不进 Git 仓库。导出 WAV 由你手动触发。删除单条在列表里点「删除」；清除浏览器数据会一并删掉未导出的录音，请及时导出备份。</p>
+    <p>录音设计为保存在本机浏览器 IndexedDB 中，导出由用户手动触发。删除单条在列表里点「删除」；清除浏览器数据会一并删掉未导出的录音，请及时导出备份。</p>
   </section>
 </main>
 <script src="dataset/syllables.js"></script>
@@ -69,6 +72,7 @@
 <script src="dataset/optimizer.js"></script>
 <script src="recorder/audio-tools.js"></script>
 <script src="recorder/db.js"></script>
+<script src="recorder/reliability.js"></script>
 <script src="recorder/recorder.js"></script>
 </body>
 </html>
