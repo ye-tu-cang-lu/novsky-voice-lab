@@ -376,7 +376,7 @@
       const t = document.createElement('div'); t.textContent = row.text;
       if (datasetView === 'full') { t.style.fontSize = '26px'; t.style.letterSpacing = '4px'; }
       const m = document.createElement('div'); m.className = 'meta';
-      m.textContent = row.id + ' · ' + row.pinyin + (row.contribution ? ' · 覆盖贡献 ' + row.contribution : '') + (row.totalSyllables ? ' · 共 ' + row.totalSyllables + ' 音节' : '') + (doneIds.includes(row.id) ? ' · 已完成' : '');
+      m.textContent = row.id + ' · ' + (datasetView === 'full' ? toneMark(row.pinyin) : row.pinyin) + (row.contribution ? ' · 覆盖贡献 ' + row.contribution : '') + (row.totalSyllables ? ' · 共 ' + row.totalSyllables + ' 音节' : '') + (doneIds.includes(row.id) ? ' · 已完成' : '');
       const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn'; btn.textContent = datasetView === 'full' ? '逐字读这一行' : '用这句录音';
       btn.onclick = () => {
         window.__currentText = TextLibrary.find((x) => x.id === row.id) || (window.LongTexts || []).find((x) => x.id === row.id) || (window.FullPinyinTexts || []).find((x) => x.id === row.id);
@@ -385,6 +385,19 @@
       };
       li.append(t, m, btn); ul.appendChild(li);
     }
+  }
+
+  function toneMark(py) {
+    var marks = { a: 'āáǎà', e: 'ēéěè', i: 'īíǐì', o: 'ōóǒò', u: 'ūúǔù', v: 'ǖǘǚǜ' };
+    return py.split(' ').map(function (s) {
+      var tone = parseInt(s.slice(-1)) || 5, base = s.replace(/[1-5]$/, '');
+      if (tone === 5) return base.replace('v', 'ü');
+      var idx = base.search(/[aeo]/);
+      if (idx < 0) idx = base.search(/[iu]/);
+      if (idx < 0) idx = base.indexOf('v');
+      if (idx < 0) return base;
+      return (base.slice(0, idx) + marks[base[idx]][tone - 1] + base.slice(idx + 1)).replace('v', 'ü');
+    }).join(' ');
   }
   document.querySelectorAll('[data-view]').forEach((b) => { b.onclick = () => { datasetView = b.dataset.view; renderDataset(); }; });
 
