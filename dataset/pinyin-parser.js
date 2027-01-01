@@ -30,7 +30,7 @@
     if (s.startsWith('yu')) s = 'ü' + s.slice(2);
     else if (s.startsWith('yi')) s = s.slice(1);
     else if (s.startsWith('y')) s = 'i' + s.slice(1);
-    else if (s === 'weng') s = 'ong';
+    else if (s === 'weng') s = 'eng';
     else if (s.startsWith('wu')) s = s.slice(1);
     else if (s.startsWith('w')) s = 'u' + s.slice(1);
     return { base: s, tone };

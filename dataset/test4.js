@@ -1,7 +1,7 @@
 const Parser=require('./pinyin-parser.js');
 global.window={};require('../recorder/audio-tools.js');const AT=window.AudioTools;
 let pass=0,fail=0;const eq=(n,g,w)=>{console.log(n,'got',JSON.stringify(g),'want',JSON.stringify(w));if(JSON.stringify(g)===JSON.stringify(w))pass++;else fail++};
-for(const [py,syl] of [['weng1','ong'],['wen2','un'],['wei2','ui'],['wo3','uo'],['wu3','u'],['you3','iu'],['yue4','üe'],['yuan2','üan'],['yun2','ün']])
+for(const [py,syl] of [['weng1','eng'],['wen2','un'],['wei2','ui'],['wo3','uo'],['wu3','u'],['you3','iu'],['yue4','üe'],['yuan2','üan'],['yun2','ün']])
   eq(py,Parser.parseSyllable(py).syllable,syl);
 // duration rules: save >=0.3s, qualified >=0.5s, unqualified retained (verdict only marks)
 const normal=new Float32Array(16000).map((_,i)=>Math.sin(2*Math.PI*440*i/16000)*0.5);

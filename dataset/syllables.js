@@ -32,7 +32,7 @@
     c:'a e ai ao ou an en ang eng i u uo ui un ong',
     s:'a e ai ao ou an en ang eng i u uo ui un ong'
   };
-  const ZERO = 'a o e ai ei ao ou an en ang er i ia ie iao iu ian iang in ing iong u ua uo uai ui uan un uang ü üe üan ün'.split(' ');
+  const ZERO = 'a o e ai ei ao ou an en ang eng er i ia ie iao iu ian iang in ing iong u ua uo uai ui uan un uang ü üe üan ün'.split(' ');
   const valid = new Set();
   for (const f of ZERO) valid.add(f);
   for (const ini of INITIALS) {
