@@ -360,6 +360,75 @@
       statusEl.textContent = '已导出朗读 WAV。';
     } catch (e) { statusEl.textContent = '导出失败：' + e.message; }
   });
+
+  // 中文伴读：逐字拼音+高亮+系统语音慢读+跟读录音
+  var raBox = document.getElementById('readAlong');
+  function raRender() {
+    if (!raBox) return;
+    var text = (document.getElementById('ttsText').value || '').trim();
+    raBox.innerHTML = '';
+    text.split('').forEach(function (c) {
+      var cell = document.createElement('button');
+      cell.type = 'button'; cell.className = 'btn';
+      cell.style.cssText = 'min-width:52px;padding:6px 4px;line-height:1.2';
+      var py = '';
+      if (window.pinyinPro && /[\u4e00-\u9fff]/.test(c)) {
+        var arr = window.pinyinPro.pinyin(c, { toneType: 'symbol', type: 'array' });
+        py = arr && arr[0] !== c ? arr[0] : '';
+      }
+      cell.innerHTML = '<span style="display:block;font-size:12px;opacity:.75">' + py + '</span><span style="font-size:24px">' + c + '</span>';
+      cell.onclick = function () { raSpeak(c, 0.7); raMark(cell); };
+      raBox.appendChild(cell);
+    });
+  }
+  function raMark(cell) {
+    Array.prototype.forEach.call(raBox.children, function (el) { el.style.outline = ''; });
+    if (cell) cell.style.outline = '3px solid #007aff';
+  }
+  function raSpeak(text, rate) {
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = 'zh-CN'; u.rate = rate || 0.8;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+    return u;
+  }
+  var ttsTextEl = document.getElementById('ttsText');
+  if (ttsTextEl) ttsTextEl.addEventListener('input', raRender);
+  raRender();
+  var raBtn = document.getElementById('readAlongBtn');
+  if (raBtn) raBtn.onclick = function () {
+    raRender();
+    var cells = Array.prototype.slice.call(raBox.children);
+    var i = 0;
+    (function next() {
+      if (i >= cells.length) { raMark(null); return; }
+      var cell = cells[i++];
+      raMark(cell);
+      var ch = cell.textContent.slice(-1);
+      if (/[，。！？、；：\s]/.test(ch)) { setTimeout(next, 350); return; }
+      var u = raSpeak(ch, 0.75);
+      u.onend = function () { setTimeout(next, 250); };
+      u.onerror = function () { setTimeout(next, 400); };
+    })();
+  };
+  var raSlow = document.getElementById('readSlowBtn');
+  if (raSlow) raSlow.onclick = function () { raSpeak(ttsTextEl.value, 0.55); };
+  var raRec = document.getElementById('readRecBtn'), raStream = null, raChunks = [], raMR = null;
+  if (raRec) raRec.onclick = async function () {
+    if (raMR && raMR.state === 'recording') { raMR.stop(); return; }
+    try {
+      raStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      raChunks = []; raMR = new MediaRecorder(raStream);
+      raMR.ondataavailable = function (e) { raChunks.push(e.data); };
+      raMR.onstop = function () {
+        raStream.getTracks().forEach(function (tr) { tr.stop(); });
+        var a = document.getElementById('readRecAudio');
+        a.src = URL.createObjectURL(new Blob(raChunks, { type: raMR.mimeType }));
+        a.style.display = 'block'; raRec.textContent = '🎙 跟读录音';
+      };
+      raMR.start(); raRec.textContent = '■ 停止跟读';
+    } catch (e) { statusEl.textContent = '跟读录音失败：' + e.message; }
+  };
+
   stopBtn.addEventListener('click', function () {
     playing.forEach(function (s) { try { s.stop(); } catch (e) {} }); playing = [];
     if ('speechSynthesis' in window) speechSynthesis.cancel();

@@ -82,6 +82,15 @@ footer{white-space:nowrap}
       <button id="packExportBtn" type="button" class="btn">导出音源包</button>
       <label class="btn" for="packImportInput">导入音源包</label><input id="packImportInput" type="file" accept=".zip" hidden>
     </div>
+        <h2>中文伴读</h2>
+    <p class="hint">不会读没关系：点字听音，跟着念。拼音标在字上面。</p>
+    <div id="readAlong" style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0"></div>
+    <div class="row">
+      <button id="readAlongBtn" type="button" class="btn">▶ 逐字伴读</button>
+      <button id="readSlowBtn" type="button" class="btn">慢速</button>
+      <button id="readRecBtn" type="button" class="btn">🎙 跟读录音</button>
+    </div>
+    <audio id="readRecAudio" controls style="display:none;width:100%;margin-top:8px"></audio>
     <p id="ttsStatus" class="status" role="status">用采集录音的音节拼接朗读；缺音节会提示先补录。</p>
   </section>
 
