@@ -135,6 +135,7 @@
         if (buf) seq.push({ buf: buf, tone: py ? (parseInt(py.slice(-1)) || 5) : 5, exact: !!(py && loaded.units[py]) }); else missing.push(c);
       });
       if (!seq.length) { statusEl.textContent = '采集录音里没有这些字的音节：' + missing.join('') + '。先录对应句子再试。'; return; }
+      window.__lastSeq = seq;
       var t = ac().currentTime + 0.05;
       seq.forEach(function (item) {
         if (item.pause) { t += item.pause; return; }
@@ -325,6 +326,39 @@
       statusEl.textContent = '已导入音源包 ' + count + ' 个单元（自录优先）。';
     } catch (e) { statusEl.textContent = '导入失败：' + e.message; }
     packImportInput.value = '';
+  });
+
+  var ttsExportBtn = document.getElementById('ttsExportBtn');
+  if (ttsExportBtn) ttsExportBtn.addEventListener('click', async function () {
+    var seq = window.__lastSeq;
+    if (!seq || !seq.length) { statusEl.textContent = '先点「我的声音朗读」合成一次，再导出。'; return; }
+    try {
+      var sr = 48000, total = 0.1;
+      seq.forEach(function (item) { total += item.pause ? item.pause : Math.min(item.buf.duration, 0.45) + 0.02; });
+      var off = new OfflineAudioContext(1, Math.ceil(total * sr), sr);
+      var t = 0.05;
+      seq.forEach(function (item) {
+        if (item.pause) { t += item.pause; return; }
+        var src = off.createBufferSource(); src.buffer = item.buf;
+        var baseRate = Math.max(0.75, Math.min(1.5, item.buf.duration / 0.30));
+        src.playbackRate.value = baseRate;
+        if (!item.exact) {
+          var curves = { 1: [1.12, 1.12], 2: [0.95, 1.22], 3: [1.0, 0.82], 4: [1.22, 0.8], 5: [0.95, 0.92] };
+          var cv = curves[item.tone] || [1, 1];
+          src.playbackRate.setValueAtTime(baseRate, t);
+          src.playbackRate.setValueAtTime(cv[0] * baseRate, t + 0.08);
+          src.playbackRate.linearRampToValueAtTime(cv[1] * baseRate, t + item.buf.duration / baseRate);
+        }
+        var g = off.createGain(); g.gain.value = 0.9;
+        src.connect(g); g.connect(off.destination); src.start(t);
+        t += item.buf.duration / baseRate * 0.94;
+      });
+      var rendered = await off.startRendering();
+      var blob = window.AudioTools.encodeWav(rendered.getChannelData(0), sr);
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'novsky-tts.wav'; a.click();
+      statusEl.textContent = '已导出朗读 WAV。';
+    } catch (e) { statusEl.textContent = '导出失败：' + e.message; }
   });
   stopBtn.addEventListener('click', function () {
     playing.forEach(function (s) { try { s.stop(); } catch (e) {} }); playing = [];
