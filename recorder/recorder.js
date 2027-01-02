@@ -345,14 +345,15 @@
     const qualifiedItems = recs.filter((r) => r.qualityResult && r.qualityResult.pass).flatMap((r) => r.parsed || []);
     const qcov = Coverage.compute(qualifiedItems);
     const libCov = Coverage.compute(TextLibrary.flatMap((t) => PinyinParser.parsePinyinText(t.pinyin).items));
-    $('coverageSummary').textContent =
-      '声母 ' + cov.initials.count + '/' + cov.initials.total + '（' + cov.initials.percent + '%）· ' +
-      '韵母 ' + cov.finals.count + '/' + cov.finals.total + '（' + cov.finals.percent + '%）· ' +
-      '声调 ' + cov.tones.count + '/' + cov.tones.total + '（' + cov.tones.percent + '%）· ' +
-'音节 ' + cov.syllables.count + '/' + cov.syllables.total + '（' + cov.syllables.percent + '%）' +
-      '；句库覆盖音节 ' + libCov.syllables.count + '，合格录音覆盖音节 ' + qcov.syllables.count +
-      '；已录 ' + doneIds.length + '/' + TextLibrary.length + ' 句，合格录音 ' +
-      recs.filter((r) => r.qualityResult && r.qualityResult.pass).length + ' 条';
+    const bar = (label, c) =>
+      '<div class="covRow"><span class="covLabel">' + label + '</span>' +
+      '<span class="covBar"><i style="width:' + c.percent + '%"></i></span>' +
+      '<span class="covNum">' + c.count + '/' + c.total + ' · ' + c.percent + '%</span></div>';
+    $('coverageSummary').innerHTML =
+      bar('声母', cov.initials) + bar('韵母', cov.finals) + bar('声调', cov.tones) + bar('音节', cov.syllables) +
+      '<p class="sub" style="margin:8px 0 0">已录 ' + doneIds.length + '/' + TextLibrary.length + ' 句 · 合格录音 ' +
+      recs.filter((r) => r.qualityResult && r.qualityResult.pass).length + ' 条 · 合格覆盖音节 ' + qcov.syllables.count +
+      ' · 句库覆盖 ' + libCov.syllables.count + '</p>';
     $('coverageDetail').textContent =
       '未覆盖声母：' + (cov.initials.missing.join(' ') || '无') +
       '；未覆盖韵母：' + (cov.finals.missing.join(' ') || '无') +
