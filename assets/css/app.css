@@ -75,3 +75,17 @@ img,textarea,input,select{max-width:100%;box-sizing:border-box}
 .covBar{flex:1;height:10px;border-radius:5px;background:rgba(128,128,128,.25);overflow:hidden}
 .covBar i{display:block;height:100%;background:#007aff;border-radius:5px}
 .covNum{flex:none;font-size:13px;opacity:.85;min-width:96px;text-align:right}
+/* shiguang-footer-style */
+/* shiguang-footer-style: unified with shiguang homepage footer */
+.foot{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:center!important;gap:15px!important;width:100%!important;box-sizing:border-box!important;white-space:nowrap!important;text-align:center!important;margin:25px 0 0!important;padding:0 0 8px!important;font-size:13px!important;line-height:1.2!important;color:#6e6e73!important}
+.foot>*{display:inline-flex!important;align-items:center!important;flex:0 0 auto!important;margin:0!important;padding:0!important;min-height:0!important;height:auto!important;white-space:nowrap!important;vertical-align:middle!important;font:inherit!important;font-size:13px!important;line-height:1.2!important;text-decoration:none!important}
+.foot a{color:#6e6e73!important;text-decoration:none!important}
+.foot button{color:#007aff!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;cursor:pointer!important}
+.foot a:hover,.foot button:hover{color:#007aff!important}
+@media(prefers-color-scheme:dark){.foot,.foot a{color:#98989d!important}.foot button,.foot a:hover,.foot button:hover{color:#0a84ff!important}}
+html[data-theme="dark"] .foot,html[data-theme="dark"] .foot a{color:#98989d!important}
+html[data-theme="dark"] .foot button,html[data-theme="dark"] .foot a:hover,html[data-theme="dark"] .foot button:hover{color:#0a84ff!important}
+html[data-theme="light"] .foot,html[data-theme="light"] .foot a{color:#6e6e73!important}
+html[data-theme="light"] .foot button,html[data-theme="light"] .foot a:hover,html[data-theme="light"] .foot button:hover{color:#007aff!important}
+@media(max-width:480px){.foot{gap:10px!important}}
+
