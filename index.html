@@ -82,6 +82,11 @@
     <p>录音中按系统返回键可能直接离开页面，未必出现确认弹窗。页面会尝试自动保存，但不保证每次都成功。重新进入后请检查录音记录；如显示待重试，请先完成重试。</p>
     <p>录音设计为保存在本机浏览器 IndexedDB 中，导出由用户手动触发。删除单条在列表里点「删除」；清除浏览器数据会一并删掉未导出的录音，请及时导出备份。</p>
   </section>
+  <footer class="foot">
+    <button type="button" id="shareBtn" class="footlink">分享拾光</button>
+    <a href="https://x.com/Nokia_users" target="_blank" rel="noopener noreferrer">作者 X @Nokia_users</a>
+    <a href="https://t.me/YeTuCangLuHub" target="_blank" rel="noopener noreferrer">Telegram 频道</a>
+  </footer>
 </main>
 <script src="dataset/syllables.js"></script>
 <script src="dataset/pinyin-parser.js"></script>
@@ -102,6 +107,13 @@ document.querySelectorAll('[data-tab]').forEach(function(b){b.onclick=function()
   document.querySelectorAll('[data-tab]').forEach(function(x){x.classList.toggle('active',x===b);});
   document.querySelectorAll('[data-panel]').forEach(function(p){p.hidden=p.dataset.panel!==b.dataset.tab;});
 };});
+</script>
+<script>
+document.getElementById('shareBtn').onclick=async function(){
+  var data={title:'NOVSKY 人声采集',text:'录自己的声音，拼接朗读',url:'https://ye-tu-cang-lu.github.io/novsky-voice-lab/'};
+  try{if(navigator.share){await navigator.share(data);return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  try{await navigator.clipboard.writeText(data.url);this.textContent='链接已复制';}catch(e){prompt('复制网站链接',data.url);}
+};
 </script>
 </body>
 </html>
