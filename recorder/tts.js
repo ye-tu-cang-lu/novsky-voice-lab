@@ -21,7 +21,7 @@
   }
   async function loadUnits() {
     var db = window.NovskyDb.createDb(window.indexedDB);
-    var recs = (await db.dbAll()).sort(function (a, b) { return (a.source === 'pack' ? 1 : 0) - (b.source === 'pack' ? 1 : 0); }); // self-recorded first, first-wins index
+    var recs = (await db.dbAll()).sort(function (a, b) { var q = function (r) { return r.qualityResult && r.qualityResult.qualified === false ? 1 : 0; }; return (q(a) - q(b)) || ((a.source === 'pack' ? 1 : 0) - (b.source === 'pack' ? 1 : 0)); }); // qualified first, then self-recorded; first-wins index
     var units = {}, dict = dictFromLibrary();
     for (var r of recs) {
       if (r.checkpoint || !r.wav) continue;
