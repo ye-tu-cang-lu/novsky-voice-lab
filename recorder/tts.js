@@ -145,25 +145,110 @@
     return out;
   }
 
-  // Simple TD-PSOLA pitch shift with contour, duration preserved. Falls back to input on failure.
-  function psolaShift(buf, curve) {
+  // FFT phase vocoder pitch shift with contour, duration preserved.
+  // STFT (1024 Hann, hop 256) -> phase-propagated time stretch -> resample.
+  function pvFft(re, im, invert) {
+    var n = re.length;
+    for (var i = 1, j = 0; i < n; i++) {
+      var bit = n >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) { var tr = re[i]; re[i] = re[j]; re[j] = tr; var ti = im[i]; im[i] = im[j]; im[j] = ti; }
+    }
+    for (var len = 2; len <= n; len <<= 1) {
+      var ang = 2 * Math.PI / len * (invert ? 1 : -1);
+      var wr = Math.cos(ang), wi = Math.sin(ang);
+      for (var i2 = 0; i2 < n; i2 += len) {
+        var cwr = 1, cwi = 0;
+        for (var k = 0; k < len / 2; k++) {
+          var ur = re[i2 + k], ui = im[i2 + k];
+          var vr = re[i2 + k + len / 2] * cwr - im[i2 + k + len / 2] * cwi;
+          var vi = re[i2 + k + len / 2] * cwi + im[i2 + k + len / 2] * cwr;
+          re[i2 + k] = ur + vr; im[i2 + k] = ui + vi;
+          re[i2 + k + len / 2] = ur - vr; im[i2 + k + len / 2] = ui - vi;
+          var nwr = cwr * wr - cwi * wi; cwi = cwr * wi + cwi * wr; cwr = nwr;
+        }
+      }
+    }
+    if (invert) for (var q = 0; q < n; q++) { re[q] /= n; im[q] /= n; }
+  }
+  // Time-stretch by factor (>1 longer) via phase vocoder, pitch unchanged.
+  function pvTimeStretch(data, factor) {
+    var N = 1024, hopA = 256, hopS = Math.max(1, Math.round(hopA * factor));
+    var frames = Math.max(1, Math.floor((data.length - N) / hopA) + 1);
+    var outLen = Math.ceil(data.length * factor) + N;
+    var out = new Float32Array(outLen), winSum = new Float32Array(outLen);
+    var win = new Float32Array(N);
+    for (var i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+    var prevPhase = new Float32Array(N), synthPhase = new Float32Array(N);
+    var re = new Float32Array(N), im = new Float32Array(N);
+    for (var f = 0; f < frames; f++) {
+      var start = f * hopA;
+      for (var n = 0; n < N; n++) { re[n] = (data[start + n] || 0) * win[n]; im[n] = 0; }
+      pvFft(re, im, false);
+      for (var k = 0; k < N; k++) {
+        var mag = Math.hypot(re[k], im[k]);
+        var phase = Math.atan2(im[k], re[k]);
+        if (f === 0) { synthPhase[k] = phase; }
+        else {
+          var expected = 2 * Math.PI * hopA * k / N;
+          var delta = phase - prevPhase[k] - expected;
+          delta -= 2 * Math.PI * Math.round(delta / (2 * Math.PI));
+          var trueFreq = expected + delta;
+          synthPhase[k] += trueFreq * hopS / hopA;
+        }
+        prevPhase[k] = phase;
+        re[k] = mag * Math.cos(synthPhase[k]);
+        im[k] = mag * Math.sin(synthPhase[k]);
+      }
+      pvFft(re, im, true);
+      var oStart = f * hopS;
+      for (var m = 0; m < N && oStart + m < outLen; m++) {
+        out[oStart + m] += re[m] * win[m];
+        winSum[oStart + m] += win[m] * win[m];
+      }
+    }
+    var target = Math.round(data.length * factor);
+    var res = new Float32Array(target);
+    for (var j = 0; j < target; j++) res[j] = winSum[j] > 0.05 ? out[j] / winSum[j] : out[j];
+    return res;
+  }
+  function pvResample(data, ratio, targetLen) {
+    var res = new Float32Array(targetLen);
+    for (var i = 0; i < targetLen; i++) {
+      var pos = i * ratio, i0 = Math.floor(pos), frac = pos - i0;
+      var a = data[i0] || 0, b = data[i0 + 1] || 0;
+      res[i] = a + (b - a) * frac;
+    }
+    return res;
+  }
+  // Pitch shift one segment by ratio: stretch by ratio, resample back to same length.
+  function phaseVocoderShiftSegment(data, ratio) {
+    if (Math.abs(ratio - 1) < 0.01 || data.length < 2048) return data;
+    var stretched = pvTimeStretch(data, ratio);
+    return pvResample(stretched, ratio, data.length);
+  }
+  // Contour pitch shift: 6 overlapping segments, ratio interpolated start->end.
+  function phaseVocoderShift(buf, curve) {
     try {
       var sr = buf.sampleRate, d = buf.getChannelData(0);
-      var f0 = estimateF0(d, sr); if (!f0) return buf;
-      var period = Math.round(sr / f0), grain = period * 2;
-      var out = new Float32Array(d.length), winSum = new Float32Array(d.length);
-      var pos = 0;
-      while (pos < d.length) {
-        var ratio = curve[0] + (curve[1] - curve[0]) * (pos / d.length);
-        var srcPos = Math.min(d.length - grain, pos);
-        for (var i = 0; i < grain && pos + i < d.length; i++) {
-          var w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / grain);
-          out[pos + i] += d[srcPos + i] * w; winSum[pos + i] += w;
+      var segs = 6, segLen = Math.ceil(d.length / segs), xf = Math.min(480, Math.floor(segLen / 4));
+      var out = new Float32Array(d.length), wsum = new Float32Array(d.length);
+      for (var sgi = 0; sgi < segs; sgi++) {
+        var center = (sgi + 0.5) / segs;
+        var ratio = curve[0] + (curve[1] - curve[0]) * center;
+        var a = Math.max(0, sgi * segLen - xf), b = Math.min(d.length, (sgi + 1) * segLen + xf);
+        var seg = phaseVocoderShiftSegment(d.slice(a, b), ratio);
+        for (var i = 0; i < seg.length; i++) {
+          var pos = a + i; if (pos >= d.length) break;
+          var w = 1;
+          if (i < xf && a > 0) w = i / xf;
+          if (i > seg.length - xf && b < d.length) w = Math.min(w, (seg.length - i) / xf);
+          out[pos] += seg[i] * w; wsum[pos] += w;
         }
-        pos += Math.max(16, Math.round(period / ratio));
       }
-      for (var j = 0; j < d.length; j++) if (winSum[j] > 0.2) out[j] /= winSum[j];
-      var b = ac().createBuffer(1, d.length, sr); b.copyToChannel(out, 0); return b;
+      for (var j = 0; j < d.length; j++) if (wsum[j] > 0.01) out[j] /= wsum[j];
+      var nb = ac().createBuffer(1, d.length, sr); nb.copyToChannel(out, 0); return nb;
     } catch (e) { return buf; }
   }
   speakBtn.addEventListener('click', async function () {
@@ -209,7 +294,7 @@
         // Tone contour via pitch ramp when unit tone does not match target.
         if (!item.exact) {
           var curves = { 1: [1.12, 1.12], 2: [0.95, 1.22], 3: [1.0, 0.82], 4: [1.22, 0.8], 5: [0.95, 0.92] };
-          src.buffer = psolaShift(buf, curves[item.tone] || [1, 1]); buf = src.buffer;
+          src.buffer = phaseVocoderShift(buf, curves[item.tone] || [1, 1]); buf = src.buffer;
         }
         var g = ac().createGain();
         g.gain.setValueAtTime(0, t);
@@ -404,10 +489,7 @@
         src.playbackRate.value = baseRate;
         if (!item.exact) {
           var curves = { 1: [1.12, 1.12], 2: [0.95, 1.22], 3: [1.0, 0.82], 4: [1.22, 0.8], 5: [0.95, 0.92] };
-          var cv = curves[item.tone] || [1, 1];
-          src.playbackRate.setValueAtTime(baseRate, t);
-          src.playbackRate.setValueAtTime(cv[0] * baseRate, t + 0.08);
-          src.playbackRate.linearRampToValueAtTime(cv[1] * baseRate, t + item.buf.duration / baseRate);
+          src.buffer = phaseVocoderShift(item.buf, curves[item.tone] || [1, 1]);
         }
         var g = off.createGain(); g.gain.value = 0.9;
         src.connect(g); g.connect(off.destination); src.start(t);
