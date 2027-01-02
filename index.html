@@ -104,6 +104,13 @@ footer{white-space:nowrap}
       <label class="btn" for="fitImportInput">导入参数 JSON</label><input id="fitImportInput" type="file" accept=".json,application/json" hidden>
     </div>
     <p id="fitStatus" class="status" role="status">尚未拟合。</p>
+    <p id="fitSummary" class="status" role="status"></p>
+    <div class="controls" style="display:block">
+      <label class="label">音高 <span id="tunePitchVal">1.00×</span><input id="tunePitch" type="range" min="0.7" max="1.4" step="0.01" value="1" style="width:100%"></label>
+      <label class="label">明亮度 <span id="tuneBrightVal">0</span><input id="tuneBright" type="range" min="-1" max="1" step="0.05" value="0" style="width:100%"></label>
+      <label class="label">气声 <span id="tuneBreathVal">1.00×</span><input id="tuneBreath" type="range" min="0" max="2" step="0.05" value="1" style="width:100%"></label>
+      <button id="tuneResetBtn" type="button" class="btn">恢复拟合值</button>
+    </div>
     <p id="ttsStatus" class="status" role="status">用采集录音的音节拼接朗读；缺音节会提示先补录。</p>
   </section>
 

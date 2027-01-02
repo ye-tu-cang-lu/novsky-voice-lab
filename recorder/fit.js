@@ -5,6 +5,10 @@
 (function () {
   'use strict';
   var LS_KEY = 'novsky-timbre-params-v1';
+  var TUNE_KEY = 'novsky-timbre-tune-v1';
+  var tune = { pitch: 1, bright: 0, breath: 1 };
+  try { var _t = JSON.parse(localStorage.getItem(TUNE_KEY) || 'null'); if (_t) tune = { pitch: +_t.pitch || 1, bright: +_t.bright || 0, breath: _t.breath == null ? 1 : +_t.breath }; } catch (e) {}
+  function saveTune() { try { localStorage.setItem(TUNE_KEY, JSON.stringify(tune)); } catch (e) {} }
   var BANDS = 20, FFT_N = 1024;
   var statusEl = document.getElementById('fitStatus');
   var textEl = document.getElementById('ttsText');
@@ -184,6 +188,7 @@
       avgF0: f0All.length ? Math.round(f0All.reduce(function (a, b) { return a + b; }, 0) / f0All.length) : 120,
       units: out
     };
+    params.summary = summarize(params);
     try { localStorage.setItem(LS_KEY, JSON.stringify(params)); } catch (e) { say('参数保存失败（存储空间）：' + e.message); return params; }
     showStatus(params);
     return params;
@@ -192,10 +197,37 @@
     try { var p = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); return p && p.units ? p : null; }
     catch (e) { return null; }
   }
+  function summarize(p) {
+    var keys = Object.keys(p.units).filter(function (k) { return k.indexOf(':') < 0; });
+    var lo = 0, hi = 0, breathW = 0, breathSum = 0;
+    keys.forEach(function (k) { var u = p.units[k];
+      if (u.f0Min && (!lo || u.f0Min < lo)) lo = u.f0Min;
+      if (u.f0Max > hi) hi = u.f0Max;
+      breathSum += (u.breath || 0) * (u.frames || 1); breathW += (u.frames || 1);
+    });
+    // average final(vowel) envelope -> formant peak estimates
+    var avg = new Array(BANDS).fill(0), w = 0;
+    Object.keys(p.units).forEach(function (k) { if (k.indexOf('fin:') !== 0) return; var u = p.units[k];
+      for (var i = 0; i < BANDS; i++) avg[i] += u.bands[i] * (u.frames || 1); w += (u.frames || 1); });
+    if (!w) keys.forEach(function (k) { var u = p.units[k];
+      for (var i = 0; i < BANDS; i++) avg[i] += u.bands[i] * (u.frames || 1); w += (u.frames || 1); });
+    if (w) avg = avg.map(function (v) { return v / w; });
+    var e = edges(48000), centers = [];
+    for (var b = 0; b < BANDS; b++) centers.push(Math.sqrt(e[b] * e[b + 1]));
+    function peak(fLo, fHi) { var best = 0, bv = -1;
+      for (var i = 0; i < BANDS; i++) if (centers[i] >= fLo && centers[i] <= fHi && avg[i] > bv) { bv = avg[i]; best = centers[i]; }
+      return Math.round(best); }
+    return { avgF0: p.avgF0, f0Range: [lo, hi], formantsHz: { F1: peak(200, 1000), F2: peak(800, 2500), F3: peak(2000, 4000) },
+      formantsNote: '估计值（频带包络峰值）', breathRatio: breathW ? +(breathSum / breathW).toFixed(3) : 0, units: keys.length };
+  }
   function showStatus(p) {
     if (!p) { say('尚未拟合。点「拟合我的音色」用合格录音离线分析。'); return; }
-    var n = Object.keys(p.units).filter(function (k) { return k.indexOf(':') < 0; }).length;
-    say('已拟合 ' + n + ' 个音节单元（' + p.recordings + ' 条录音），平均 F0 约 ' + p.avgF0 + 'Hz。参数拟合，非神经模型，音质待真机验证。');
+    var sum = p.summary || summarize(p); p.summary = sum;
+    say('已拟合 ' + sum.units + ' 个音节单元（' + p.recordings + ' 条录音）。参数拟合，非神经模型，音质待真机验证。');
+    var el = document.getElementById('fitSummary');
+    if (el) el.textContent = '平均基频 ' + sum.avgF0 + 'Hz（范围 ' + sum.f0Range[0] + '–' + sum.f0Range[1] + 'Hz）· 共振峰估计 F1 ' +
+      sum.formantsHz.F1 + 'Hz / F2 ' + sum.formantsHz.F2 + 'Hz / F3 ' + sum.formantsHz.F3 + 'Hz · 平均气声比 ' +
+      Math.round(sum.breathRatio * 100) + '% · 拟合单元 ' + sum.units + ' 个';
   }
 
   // ---------- parametric synthesis ----------
@@ -216,7 +248,7 @@
     var finU = sp.fin ? params.units['fin:' + sp.fin] : null;
     if (!unit && !finU && !iniU) return null;
     var dur = 0.3, n = Math.floor(sr * dur), out = new Float32Array(n);
-    var baseF0 = (unit && unit.f0Mean) || params.avgF0 || 120;
+    var baseF0 = ((unit && unit.f0Mean) || params.avgF0 || 120) * tune.pitch;
     var curve = TONE[tone] || TONE[5];
     var phase = 0, seed = 22222;
     function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x40000000 - 1; }
@@ -230,10 +262,10 @@
       var f0 = baseF0 * (curve[0] + (curve[1] - curve[0]) * t);
       phase += 2 * Math.PI * f0 / sr;
       var voicing = head.voicing * (1 - mix) + body.voicing * mix;
-      var breath = head.breath * (1 - mix) + body.breath * mix;
+      var breath = (head.breath * (1 - mix) + body.breath * mix) * tune.breath;
       var harm = 0, norm = 0;
       for (var h = 1; h * f0 < Math.min(8000, sr / 2); h++) {
-        var g = bandGain(head.bands, h * f0, sr) * (1 - mix) + bandGain(body.bands, h * f0, sr) * mix;
+        var g = (bandGain(head.bands, h * f0, sr) * (1 - mix) + bandGain(body.bands, h * f0, sr) * mix) * Math.pow(Math.max(0.2, Math.min(8, h * f0 / 1000)), tune.bright * 0.7);
         harm += g * Math.sin(h * phase) / Math.sqrt(h); norm += g;
       }
       harm = norm ? harm / norm : 0;
@@ -301,6 +333,7 @@
     var p = loadParams();
     if (!p) { say('尚未拟合，没有参数可导出。'); return; }
     var a = document.createElement('a');
+    p.summary = p.summary || summarize(p); p.tune = tune;
     a.href = URL.createObjectURL(new Blob([JSON.stringify(p)], { type: 'application/json' }));
     a.download = 'novsky-timbre-params.json'; a.click();
     say('已导出音色参数 JSON（' + Math.round(JSON.stringify(p).length / 1024) + 'KB）。');
@@ -316,6 +349,14 @@
     } catch (e) { say('导入参数失败：' + e.message); }
     fitImport.value = '';
   };
+  var sliders = [['tunePitch', 'pitch', 'tunePitchVal', '×'], ['tuneBright', 'bright', 'tuneBrightVal', ''], ['tuneBreath', 'breath', 'tuneBreathVal', '×']];
+  function syncSliders() { sliders.forEach(function (s) { var el = document.getElementById(s[0]), v = document.getElementById(s[2]);
+    if (el) el.value = tune[s[1]]; if (v) v.textContent = (+tune[s[1]]).toFixed(2) + s[3]; }); }
+  sliders.forEach(function (s) { var el = document.getElementById(s[0]); if (!el) return;
+    el.oninput = function () { tune[s[1]] = +el.value; saveTune(); syncSliders(); }; });
+  var tuneResetBtn = document.getElementById('tuneResetBtn');
+  if (tuneResetBtn) tuneResetBtn.onclick = function () { tune = { pitch: 1, bright: 0, breath: 1 }; saveTune(); syncSliders(); say('已恢复拟合值（音高1.00× / 明亮度0 / 气声1.00×）。'); };
+  syncSliders();
   showStatus(loadParams());
   window.NovskyFit = { fit: fit, speak: speak, loadParams: loadParams };
 })();
