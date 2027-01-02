@@ -488,8 +488,8 @@
       const cell = cells[i], ch = chars[i]; i++;
       cell.style.outline = '3px solid #007aff';
       const u = new SpeechSynthesisUtterance(ch);
-      u.lang = 'zh-CN'; u.rate = 0.7;
-      u.onend = () => setTimeout(next, 450);
+      u.lang = 'zh-CN'; u.rate = 0.95;
+      u.onend = () => setTimeout(next, 150);
       u.onerror = () => setTimeout(next, 600);
       speechSynthesis.cancel(); speechSynthesis.speak(u);
     };

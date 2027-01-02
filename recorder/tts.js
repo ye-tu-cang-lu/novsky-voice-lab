@@ -405,8 +405,8 @@
       raMark(cell);
       var ch = cell.textContent.slice(-1);
       if (/[，。！？、；：\s]/.test(ch)) { setTimeout(next, 350); return; }
-      var u = raSpeak(ch, 0.75);
-      u.onend = function () { setTimeout(next, 250); };
+      var u = raSpeak(ch, 0.95);
+      u.onend = function () { setTimeout(next, 120); };
       u.onerror = function () { setTimeout(next, 400); };
     })();
   };
