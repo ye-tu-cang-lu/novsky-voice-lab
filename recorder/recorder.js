@@ -409,5 +409,53 @@
   const onlyUnEl = document.getElementById('onlyUnrecorded');
   if (onlyUnEl) onlyUnEl.onchange = () => renderDataset();
 
+
+  const importBtn = $('importAllBtn'), importFile = $('importAllFile');
+  if (importBtn && importFile) {
+    importBtn.onclick = () => importFile.click();
+    importFile.onchange = async () => {
+      const file = importFile.files[0]; if (!file) return;
+      try {
+        const buf = new Uint8Array(await file.arrayBuffer());
+        const files = {}; let manifest = null;
+        let off = 0; const dv = new DataView(buf.buffer);
+        while (off + 30 <= buf.length && dv.getUint32(off, true) === 0x04034b50) {
+          const nameLen = dv.getUint16(off + 26, true), extraLen = dv.getUint16(off + 28, true);
+          const size = dv.getUint32(off + 18, true);
+          const name = new TextDecoder().decode(buf.slice(off + 30, off + 30 + nameLen));
+          const data = buf.slice(off + 30 + nameLen + extraLen, off + 30 + nameLen + extraLen + size);
+          files[name] = data;
+          if (name === 'manifest.json') manifest = JSON.parse(new TextDecoder().decode(data));
+          off += 30 + nameLen + extraLen + size;
+        }
+        let n = 0;
+        const existing = new Set((await dbAll()).map((x) => x.id));
+        if (manifest && manifest.records) {
+          for (const m of manifest.records) {
+            if (!files[m.file] || existing.has(m.id)) continue;
+            await dbPut({ id: m.id, text: m.text, textId: m.textId, pinyin: m.pinyin,
+              createdAt: m.createdAt || new Date().toISOString(), durationSec: m.durationSec,
+              sizeBytes: files[m.file].length, qualityResult: m.qualityResult,
+              wav: new Blob([files[m.file]], { type: 'audio/wav' }) });
+            n++;
+          }
+        } else {
+          for (const name of Object.keys(files)) {
+            if (!/\.wav$/i.test(name)) continue;
+            const id = name.replace(/\.wav$/i, '');
+            if (existing.has(id)) continue;
+            await dbPut({ id, text: id, textId: '', pinyin: '', createdAt: new Date().toISOString(),
+              durationSec: 0, sizeBytes: files[name].length, qualityResult: null,
+              wav: new Blob([files[name]], { type: 'audio/wav' }) });
+            n++;
+          }
+        }
+        statusEl.textContent = '已导入 ' + n + ' 条录音（已存在的跳过）。';
+        render();
+      } catch (e) { statusEl.textContent = '导入失败：' + e.message; }
+      importFile.value = '';
+    };
+  }
+
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('service-worker.js').catch(() => {});
 })();

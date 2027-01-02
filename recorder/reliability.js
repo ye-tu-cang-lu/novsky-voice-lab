@@ -453,6 +453,9 @@
     date:rec.createdAt?new Date(rec.createdAt):undefined});
   }
   if(!entries.length)return{ok:false,entries:[],failures:failures,zip:null,zipSize:0};
+  var manifest={format:'novsky-backup',version:1,records:entries.map(function(en){var r=(recs||[]).find(function(x){return x.id===en.id;})||{};return{id:en.id,file:en.name,text:r.text||'',textId:r.textId||'',pinyin:r.pinyin||'',createdAt:r.createdAt||'',durationSec:r.durationSec||0,sizeBytes:en.size,qualityResult:r.qualityResult||null};})};
+  var mdata=new TextEncoder().encode(JSON.stringify(manifest));
+  entries.push({id:'manifest',name:'manifest.json',data:mdata,size:mdata.length});
   var zip=buildStoreZip(entries);
   entries.forEach(function(e){e.crc=crc32(e.data);delete e.data;delete e.date;});
   return{ok:true,entries:entries,failures:failures,zip:zip,zipSize:zip.length};
