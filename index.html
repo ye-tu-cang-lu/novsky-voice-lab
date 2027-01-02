@@ -94,6 +94,16 @@ footer{white-space:nowrap}
       <button id="readRecBtn" type="button" class="btn">🎙 跟读录音</button>
     </div>
     <audio id="readRecAudio" controls style="display:none;width:100%;margin-top:8px"></audio>
+    <h2>音色拟合（离线）</h2>
+    <p class="hint">把合格录音分析成参数（基频/频带包络/气声比），不用录音文件也能合成你的音色。参数拟合，非神经模型，音质待真机验证；全程本机离线，不上传。</p>
+    <div class="controls">
+      <button id="fitBtn" type="button" class="btn">拟合我的音色</button>
+      <button id="fitSpeakBtn" type="button" class="btn">▶ 参数合成朗读</button>
+      <button id="fitStopBtn" type="button" class="btn">■ 停止</button>
+      <button id="fitExportBtn" type="button" class="btn">导出参数 JSON</button>
+      <label class="btn" for="fitImportInput">导入参数 JSON</label><input id="fitImportInput" type="file" accept=".json,application/json" hidden>
+    </div>
+    <p id="fitStatus" class="status" role="status">尚未拟合。</p>
     <p id="ttsStatus" class="status" role="status">用采集录音的音节拼接朗读；缺音节会提示先补录。</p>
   </section>
 
@@ -128,6 +138,7 @@ footer{white-space:nowrap}
   <script src="dataset/simple-pinyin.js"></script>
   <script src="dataset/pinyin-pro.js"></script>
   <script src="recorder/tts.js"></script>
+<script src="recorder/fit.js"></script>
 <script>
 document.querySelectorAll('[data-tab]').forEach(function(b){b.onclick=function(){
   document.querySelectorAll('[data-tab]').forEach(function(x){x.classList.toggle('active',x===b);});
