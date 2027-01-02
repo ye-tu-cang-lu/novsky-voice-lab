@@ -129,6 +129,7 @@
       chars.forEach(function (c) {
         if ('，。、！？；：'.indexOf(c) >= 0) { seq.push({ pause: c === '、' || c === '，' ? 0.18 : 0.32 }); return; }
         var py = loaded.dict[c];
+        if (!py && window.pinyinPro) { var arr = window.pinyinPro.pinyin(c, { toneType: 'num', type: 'array' }); if (arr && arr[0] && arr[0] !== c) py = arr[0].replace('ü', 'v'); }
         var buf = py && (loaded.units[py] || loaded.units[py.replace(/[1-5]$/, '') + '5'] ||
           Object.keys(loaded.units).filter(function (k) { return k.replace(/[1-5]$/, '') === py.replace(/[1-5]$/, ''); }).map(function (k) { return loaded.units[k]; })[0] || composeUnit(loaded.units, py));
         if (buf) seq.push({ buf: buf, tone: py ? (parseInt(py.slice(-1)) || 5) : 5, exact: !!(py && loaded.units[py]) }); else missing.push(c);
