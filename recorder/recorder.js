@@ -219,8 +219,11 @@
       let recs;
       try { recs = R.filterFormal(await dbAll()).sort((a, b) => a.createdAt.localeCompare(b.createdAt)); }
       catch (e) { statusEl.textContent = '批量导出失败：读取本地录音失败（' + e.name + '）。已有录音未受影响。'; return; }
-      if (!recs.length) { statusEl.textContent = '没有可导出的录音。'; return; }
-      statusEl.textContent = '正在打包 ' + recs.length + ' 条录音为单个 ZIP…';
+      const totalRecs = recs.length;
+      recs = recs.filter((r) => !(r.qualityResult && r.qualityResult.qualified === false));
+      const skipped = totalRecs - recs.length;
+      if (!recs.length) { statusEl.textContent = '没有合格录音可导出（不合格 ' + skipped + ' 条未导出）。'; return; }
+      statusEl.textContent = '正在打包 ' + recs.length + ' 条合格录音为单个 ZIP…' + (skipped ? '（不合格 ' + skipped + ' 条不导出）' : '');
       const res = await R.buildBatchZip(recs, async (rec) => new Uint8Array(await rec.wav.arrayBuffer()));
       const failLines = res.failures.map((f) => f.id + ' 未打包：' + f.reason + '（可在列表单条重试）');
       if (!res.ok) {
