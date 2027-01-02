@@ -21,7 +21,7 @@
   }
   async function loadUnits() {
     var db = window.NovskyDb.createDb(window.indexedDB);
-    var recs = (await db.dbAll()).sort(function (a, b) { var q = function (r) { return r.qualityResult && r.qualityResult.qualified === false ? 1 : 0; }; return (q(a) - q(b)) || ((a.source === 'pack' ? 1 : 0) - (b.source === 'pack' ? 1 : 0)); }); // qualified first, then self-recorded; first-wins index
+    var recs = (await db.dbAll()).sort(function (a, b) { var q = function (r) { return r.qualityResult && (r.qualityResult.pass === false || r.qualityResult.qualified === false) ? 1 : 0; }; return (q(a) - q(b)) || ((a.source === 'pack' ? 1 : 0) - (b.source === 'pack' ? 1 : 0)); }); // qualified first, then self-recorded; first-wins index
     var units = {}, variants = {}, dict = dictFromLibrary();
     var cutOffsets = {}; try { cutOffsets = JSON.parse(localStorage.getItem('novsky-cut-offsets') || '{}'); } catch (e) {}
     for (var r of recs) {
@@ -33,7 +33,10 @@
       chars.forEach(function (c, i) { if (pys[i]) dict[c] = pys[i]; });
       if (!pys.length) continue;
       var buf = await ac().decodeAudioData(await r.wav.arrayBuffer());
-      var data = buf.getChannelData(0);
+      // Auto-gain quiet (e.g. iPad) recordings so trim/segmentation
+      // thresholds and playback loudness are consistent; unqualified
+      // takes are still used, just after qualified ones.
+      var data = window.AudioTools ? window.AudioTools.normalize(buf.getChannelData(0)) : buf.getChannelData(0);
       // energy trim
       var start = 0, end = data.length;
       while (start < end && Math.abs(data[start]) < 0.02) start++;

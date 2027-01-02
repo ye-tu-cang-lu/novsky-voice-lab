@@ -1,5 +1,5 @@
 // NOVSKY 离线音色拟合：参数化拟合（非神经模型）。
-// 拟合：合格录音逐帧(25ms窗/10ms步)分析 F0/RMS/ZCR/20 个 mel 频带能量，
+// 拟合：全部录音（不合格自动增益放大）逐帧(25ms窗/10ms步)分析 F0/RMS/ZCR/20 个 mel 频带能量，
 // 按音节与声韵单元聚合平均参数，存 localStorage，可导出/导入 JSON。
 // 合成：谐波+噪声源按频带包络加权（加性合成）重建，声调 F0 曲线生成。
 (function () {
@@ -116,10 +116,12 @@
     };
   }
   async function fit() {
-    say('拟合中：读取合格录音…');
+    say('拟合中：读取录音（不合格自动放大）…');
     var db = window.NovskyDb.createDb(window.indexedDB);
+    // Unqualified takes are included (auto-gained below), not excluded:
+    // quiet iPad recordings still carry usable timbre.
     var recs = (await db.dbAll()).filter(function (r) {
-      return !r.checkpoint && r.wav && !(r.qualityResult && r.qualityResult.qualified === false);
+      return !r.checkpoint && r.wav;
     });
     var units = {}, used = 0;
     for (var r of recs) {
@@ -134,7 +136,7 @@
       var pys = rec.pinyin.split(' ').filter(Boolean);
       if (!pys.length) continue;
       var buf = await ac().decodeAudioData(await rec.wav.arrayBuffer());
-      var data = buf.getChannelData(0), sr = buf.sampleRate;
+      var data = window.AudioTools ? window.AudioTools.normalize(buf.getChannelData(0)) : buf.getChannelData(0), sr = buf.sampleRate;
       var start = 0, end = data.length;
       while (start < end && Math.abs(data[start]) < 0.02) start++;
       while (end > start && Math.abs(data[end - 1]) < 0.02) end--;
@@ -221,7 +223,7 @@
       formantsNote: '估计值（频带包络峰值）', breathRatio: breathW ? +(breathSum / breathW).toFixed(3) : 0, units: keys.length };
   }
   function showStatus(p) {
-    if (!p) { say('尚未拟合。点「拟合我的音色」用合格录音离线分析。'); return; }
+    if (!p) { say('尚未拟合。点「拟合我的音色」用录音离线分析（不合格自动放大）。'); return; }
     var sum = p.summary || summarize(p); p.summary = sum;
     say('已拟合 ' + sum.units + ' 个音节单元（' + p.recordings + ' 条录音）。参数拟合，非神经模型，音质待真机验证。');
     var el = document.getElementById('fitSummary');

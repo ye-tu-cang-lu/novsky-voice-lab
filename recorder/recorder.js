@@ -88,7 +88,7 @@
     let rec;
     try{
       const {samples,total}=mergeChunks(); if(total<currentSampleRate*0.3)return checkpointPromise;
-      const wav=AudioTools.encodeWav(samples,currentSampleRate);
+      const wav=AudioTools.encodeWav(AudioTools.normalize(samples),currentSampleRate);
       rec={id:R.CHECKPOINT_ID,checkpoint:true,recoveryId:currentRecoveryId,createdAt:new Date().toISOString(),text:$('promptText').value.trim(),textId:window.__currentText?window.__currentText.id:null,pinyin:window.__currentText?window.__currentText.pinyin:null,parsed:window.__currentText?PinyinParser.parsePinyinText(window.__currentText.pinyin).items:[],sampleRate:currentSampleRate,durationSec:+(total/currentSampleRate).toFixed(2),sizeBytes:wav.size,quality:AudioTools.quality(samples),parserVersion:'2.1',wav};
     }catch(e){statusEl.textContent='检查点写入失败：'+e.name+'。刷新/强制终止可能无法恢复当前录音。';return checkpointPromise;}
     // Serialized via shared coordination; stopRecording awaits it.
@@ -135,7 +135,7 @@
           processor = null; source = null; stream = null; audioCtx = null;
           return c;
         },
-        encode: (smp, sr) => AudioTools.encodeWav(smp, sr),
+        encode: (smp, sr) => AudioTools.encodeWav(AudioTools.normalize(smp), sr),
         quality: (smp) => AudioTools.quality(smp),
         verdict: (q, d) => AudioTools.verdict(q, d),
         parse: () => window.__currentText ? PinyinParser.parsePinyinText(window.__currentText.pinyin).items : []
@@ -220,7 +220,7 @@
       try { recs = R.filterFormal(await dbAll()).sort((a, b) => a.createdAt.localeCompare(b.createdAt)); }
       catch (e) { statusEl.textContent = '批量导出失败：读取本地录音失败（' + e.name + '）。已有录音未受影响。'; return; }
       const totalRecs = recs.length;
-      recs = recs.filter((r) => !(r.qualityResult && r.qualityResult.qualified === false));
+      recs = recs.filter((r) => !(r.qualityResult && (r.qualityResult.pass === false || r.qualityResult.qualified === false)));
       const skipped = totalRecs - recs.length;
       if (!recs.length) { statusEl.textContent = '没有合格录音可导出（不合格 ' + skipped + ' 条未导出）。'; return; }
       statusEl.textContent = '正在打包 ' + recs.length + ' 条合格录音为单个 ZIP…' + (skipped ? '（不合格 ' + skipped + ' 条不导出）' : '');
@@ -276,7 +276,7 @@
       const raw = saveState.pendingRaw;
       const res = await R.coordinateRetrySave({
         state: saveState, dbPut, dbDelete,
-        encode: (smp, sr) => AudioTools.encodeWav(smp, sr),
+        encode: (smp, sr) => AudioTools.encodeWav(AudioTools.normalize(smp), sr),
         quality: (smp) => AudioTools.quality(smp),
         verdict: (q, d) => AudioTools.verdict(q, d),
         parse: () => raw && raw.meta.pinyin ? PinyinParser.parsePinyinText(raw.meta.pinyin).items : []
