@@ -35,9 +35,11 @@ footer{white-space:nowrap}
     <label class="label" for="promptText">朗读文本</label>
     <textarea id="promptText" rows="3" placeholder="输入或点选下方拼音"></textarea>
     <div class="controls">
+      <button id="guideBtn" type="button" class="btn">🔊 先伴读</button>
       <button id="recordBtn" type="button" class="btn-primary">● 开始录音</button>
       <button id="stopBtn" type="button" class="btn" disabled>■ 停止</button>
     </div>
+    <div id="guideBox" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0"></div>
     <p id="status" class="status" role="status">就绪</p>
     <div class="meter"><div id="levelBar"></div></div>
     <p class="sub">时长 <span id="recTime">0.0</span> 秒 · 音量 <span id="levelVal">0</span>%</p>

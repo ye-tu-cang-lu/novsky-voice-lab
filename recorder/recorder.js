@@ -460,5 +460,41 @@
     };
   }
 
+
+  // 伴读采集：先逐字朗读提示（拼音+高亮），听完再录，不会读也能采
+  const guideBtn = $('guideBtn'), guideBox = $('guideBox');
+  if (guideBtn) guideBtn.onclick = () => {
+    const text = $('promptText').value.trim();
+    if (!text) { statusEl.textContent = '先点选一行要录的拼音/句子，再伴读。'; return; }
+    const chars = text.replace(/[、，]/g, ' ').split('').filter((c) => c.trim());
+    guideBox.innerHTML = '';
+    const cells = chars.map((c) => {
+      const cell = document.createElement('span');
+      cell.style.cssText = 'min-width:52px;text-align:center;padding:6px 4px;border:1px solid var(--border,#444);border-radius:10px;line-height:1.2';
+      let py = '';
+      if (window.pinyinPro && /[\u4e00-\u9fff]/.test(c)) {
+        const arr = window.pinyinPro.pinyin(c, { toneType: 'symbol', type: 'array' });
+        py = arr && arr[0] !== c ? arr[0] : '';
+      }
+      cell.innerHTML = '<span style="display:block;font-size:12px;opacity:.75">' + py + '</span><span style="font-size:24px">' + c + '</span>';
+      guideBox.appendChild(cell);
+      return cell;
+    });
+    statusEl.textContent = '伴读中：听一个字，跟念一个字…';
+    let i = 0;
+    const next = () => {
+      cells.forEach((el) => { el.style.outline = ''; });
+      if (i >= cells.length) { statusEl.textContent = '伴读完，点「开始录音」照着读一遍。'; return; }
+      const cell = cells[i], ch = chars[i]; i++;
+      cell.style.outline = '3px solid #007aff';
+      const u = new SpeechSynthesisUtterance(ch);
+      u.lang = 'zh-CN'; u.rate = 0.7;
+      u.onend = () => setTimeout(next, 450);
+      u.onerror = () => setTimeout(next, 600);
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    };
+    next();
+  };
+
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('service-worker.js').catch(() => {});
 })();
