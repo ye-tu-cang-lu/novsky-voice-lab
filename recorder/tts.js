@@ -22,7 +22,8 @@
   async function loadUnits() {
     var db = window.NovskyDb.createDb(window.indexedDB);
     var recs = (await db.dbAll()).sort(function (a, b) { var q = function (r) { return r.qualityResult && r.qualityResult.qualified === false ? 1 : 0; }; return (q(a) - q(b)) || ((a.source === 'pack' ? 1 : 0) - (b.source === 'pack' ? 1 : 0)); }); // qualified first, then self-recorded; first-wins index
-    var units = {}, dict = dictFromLibrary();
+    var units = {}, variants = {}, dict = dictFromLibrary();
+    var cutOffsets = {}; try { cutOffsets = JSON.parse(localStorage.getItem('novsky-cut-offsets') || '{}'); } catch (e) {}
     for (var r of recs) {
       if (r.checkpoint || !r.wav) continue;
       if (!r.pinyin && r.text) { var hit = (window.TextLibrary || []).find(function (x) { return r.text.replace(/[，。、！？；：\s]/g,'').startsWith(x.text.replace(/[，。、！？；：\s]/g,'')); }); if (hit) r = Object.assign({}, r, { pinyin: hit.pinyin }); }
@@ -41,17 +42,33 @@
       // Energy-valley segmentation: boundaries at quietest point near expected position.
       var bounds = [start];
       var frame = Math.max(64, Math.floor(buf.sampleRate * 0.01));
-      var energy = [];
+      var energy = [], zcr = [], f0s = [], voicing = [];
       for (var f = start; f < end; f += frame) {
-        var sum = 0, n = Math.min(frame, end - f);
-        for (var j = 0; j < n; j++) sum += data[f + j] * data[f + j];
-        energy.push(Math.sqrt(sum / n));
+        var sum = 0, n = Math.min(frame, end - f), cross = 0;
+        for (var j = 0; j < n; j++) { sum += data[f + j] * data[f + j]; if (j && (data[f+j] >= 0) !== (data[f+j-1] >= 0)) cross++; }
+        energy.push(Math.sqrt(sum / n)); zcr.push(n ? cross / n : 0);
+        // coarse F0/voicing via autocorrelation on this frame (lag 60-400Hz)
+        var bestLag = 0, bestCorr = 0, minLag = Math.floor(buf.sampleRate / 400), maxLag = Math.min(Math.floor(buf.sampleRate / 60), n - 1);
+        for (var lag = minLag; lag <= maxLag; lag += 2) {
+          var c = 0; for (var q = 0; q + lag < n; q += 2) c += data[f+q] * data[f+q+lag];
+          if (c > bestCorr) { bestCorr = c; bestLag = lag; }
+        }
+        var norm = sum > 0 ? bestCorr / (sum / 2) : 0;
+        voicing.push(Math.max(0, Math.min(1, norm)));
+        f0s.push(bestLag && norm > 0.3 ? buf.sampleRate / bestLag : 0);
       }
+      var maxE = Math.max.apply(null, energy.concat([1e-6]));
       for (var k = 1; k < pys.length; k++) {
         var expect = Math.floor(energy.length * k / pys.length);
         var lo = Math.max(1, Math.floor(expect * 0.7)), hi = Math.min(energy.length - 1, Math.ceil(expect * 1.3));
         var best = expect, bestE = Infinity;
-        for (var m = lo; m <= hi; m++) if (energy[m] < bestE) { bestE = energy[m]; best = m; }
+        for (var m = lo; m <= hi; m++) {
+          // boundary cost: low energy + low voicing (silence/consonant) + F0 jump + ZCR change
+          var f0jump = (f0s[m] && f0s[m-1]) ? Math.min(1, Math.abs(Math.log2(f0s[m]/f0s[m-1]))) : 0;
+          var zjump = Math.min(1, Math.abs(zcr[m] - zcr[m-1]) * 4);
+          var cost = 0.5 * (energy[m] / maxE) + 0.25 * voicing[m] - 0.15 * f0jump - 0.10 * zjump;
+          if (cost < bestE) { bestE = cost; best = m; }
+        }
         bounds.push(Math.min(end, start + best * frame));
       }
       bounds.push(end);
@@ -73,14 +90,18 @@
       var exactSegs = merged.length === pys.length ? merged : null;
       pys.forEach(function (py, i) {
         var key = py.replace(/r$/, '');
-        if (units[key]) return;
         var s = exactSegs ? exactSegs[i][0] : bounds[i], e = exactSegs ? exactSegs[i][1] : bounds[i + 1];
+        var off = Math.round((cutOffsets[key] || 0) * buf.sampleRate);
+        s = Math.max(0, Math.min(data.length - 1, s + off)); e = Math.max(s + 1, Math.min(data.length, e + off));
         var b = ac().createBuffer(1, Math.max(1, e - s), buf.sampleRate);
         b.copyToChannel(data.slice(s, e), 0);
-        units[key] = b;
+        if (!units[key]) units[key] = b;
+        (variants[key] = variants[key] || []).push({ buf: b,
+          prev: i > 0 ? pys[i-1].replace(/[1-5]$/, '') : '#',
+          next: i < pys.length - 1 ? pys[i+1].replace(/[1-5]$/, '') : '#' });
       });
     }
-    return { units: units, dict: dict };
+    return { units: units, variants: variants, dict: dict, cutOffsets: cutOffsets };
   }
 
   // Initial/final fallback: compose missing syllable from initial head + final body.
@@ -112,11 +133,38 @@
     var headSec = plosive ? 0.06 : 0.10;
     var headLen = Math.min(Math.floor(sr * headSec), Math.floor(iniBuf.length * 0.35));
     var bodyStart = Math.floor(finBuf.length * 0.25);
-    var out = ac().createBuffer(1, headLen + (finBuf.length - bodyStart), sr);
+    var xf = Math.min(Math.floor(sr * 0.04), headLen, finBuf.length - bodyStart);
+    var out = ac().createBuffer(1, headLen + (finBuf.length - bodyStart) - xf, sr);
     var od = out.getChannelData(0), id = iniBuf.getChannelData(0), fd = finBuf.getChannelData(0);
-    for (var i = 0; i < headLen; i++) od[i] = id[i] * (i / headLen * 0.5 + 0.5);
-    for (var j = bodyStart; j < finBuf.length; j++) od[headLen + j - bodyStart] = fd[j];
+    function rms(d, a, b) { var t = 0; for (var i = a; i < b; i++) t += d[i] * d[i]; return Math.sqrt(t / Math.max(1, b - a)) || 1e-6; }
+    var gain = Math.max(0.5, Math.min(2, rms(fd, bodyStart, bodyStart + xf) / rms(id, headLen - xf, headLen)));
+    for (var i = 0; i < headLen - xf; i++) od[i] = id[i] * gain;
+    for (var x = 0; x < xf; x++) { var w = x / xf;
+      od[headLen - xf + x] = id[headLen - xf + x] * gain * Math.cos(w * Math.PI / 2) + fd[bodyStart + x] * Math.sin(w * Math.PI / 2); }
+    for (var j = bodyStart + xf; j < finBuf.length; j++) od[headLen - xf + (j - bodyStart)] = fd[j];
     return out;
+  }
+
+  // Simple TD-PSOLA pitch shift with contour, duration preserved. Falls back to input on failure.
+  function psolaShift(buf, curve) {
+    try {
+      var sr = buf.sampleRate, d = buf.getChannelData(0);
+      var f0 = estimateF0(d, sr); if (!f0) return buf;
+      var period = Math.round(sr / f0), grain = period * 2;
+      var out = new Float32Array(d.length), winSum = new Float32Array(d.length);
+      var pos = 0;
+      while (pos < d.length) {
+        var ratio = curve[0] + (curve[1] - curve[0]) * (pos / d.length);
+        var srcPos = Math.min(d.length - grain, pos);
+        for (var i = 0; i < grain && pos + i < d.length; i++) {
+          var w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / grain);
+          out[pos + i] += d[srcPos + i] * w; winSum[pos + i] += w;
+        }
+        pos += Math.max(16, Math.round(period / ratio));
+      }
+      for (var j = 0; j < d.length; j++) if (winSum[j] > 0.2) out[j] /= winSum[j];
+      var b = ac().createBuffer(1, d.length, sr); b.copyToChannel(out, 0); return b;
+    } catch (e) { return buf; }
   }
   speakBtn.addEventListener('click', async function () {
     var text = textEl.value.trim();
@@ -126,12 +174,26 @@
       var loaded = await loadUnits();
       var chars = text.replace(/[「」『』（）\s]/g, '').split('');
       var missing = [], seq = [];
-      chars.forEach(function (c) {
-        if ('，。、！？；：'.indexOf(c) >= 0) { seq.push({ pause: c === '、' || c === '，' ? 0.18 : 0.32 }); return; }
+      var clauseLen = 0;
+      chars.forEach(function (c, ci) {
+        var pauses = { '、': 0.15, '，': 0.22, '；': 0.32, '：': 0.32, '。': 0.45, '！': 0.5, '？': 0.5 };
+        if (pauses[c]) { seq.push({ pause: pauses[c] }); clauseLen = 0; return; }
+        if (++clauseLen > 12) { seq.push({ pause: 0.12 }); clauseLen = 0; }
         var py = loaded.dict[c];
         if (!py && window.pinyinPro) { var arr = window.pinyinPro.pinyin(c, { toneType: 'num', type: 'array' }); if (arr && arr[0] && arr[0] !== c) py = arr[0].replace('ü', 'v'); }
         var buf = py && (loaded.units[py] || loaded.units[py.replace(/[1-5]$/, '') + '5'] ||
           Object.keys(loaded.units).filter(function (k) { return k.replace(/[1-5]$/, '') === py.replace(/[1-5]$/, ''); }).map(function (k) { return loaded.units[k]; })[0] || composeUnit(loaded.units, py));
+        if (buf && py && loaded.variants[py]) {
+          var prevPy = '#', nextPy = '#';
+          for (var b2 = ci - 1; b2 >= 0; b2--) { var pp = loaded.dict[chars[b2]]; if (pp) { prevPy = pp.replace(/[1-5]$/, ''); break; } if ('，。！？'.indexOf(chars[b2]) >= 0) break; }
+          for (var f2 = ci + 1; f2 < chars.length; f2++) { var np = loaded.dict[chars[f2]]; if (np) { nextPy = np.replace(/[1-5]$/, ''); break; } if ('，。！？'.indexOf(chars[f2]) >= 0) break; }
+          var bestV = null, bestScore = -1;
+          loaded.variants[py].forEach(function (v) {
+            var sc = (v.prev === prevPy ? 2 : 0) + (v.next === nextPy ? 2 : 0);
+            if (sc > bestScore) { bestScore = sc; bestV = v; }
+          });
+          if (bestV && bestScore > 0) buf = bestV.buf;
+        }
         if (buf) seq.push({ buf: buf, tone: py ? (parseInt(py.slice(-1)) || 5) : 5, exact: !!(py && loaded.units[py]) }); else missing.push(c);
       });
       if (!seq.length) { statusEl.textContent = '采集录音里没有这些字的音节：' + missing.join('') + '。先录对应句子再试。'; return; }
@@ -147,14 +209,12 @@
         // Tone contour via pitch ramp when unit tone does not match target.
         if (!item.exact) {
           var curves = { 1: [1.12, 1.12], 2: [0.95, 1.22], 3: [1.0, 0.82], 4: [1.22, 0.8], 5: [0.95, 0.92] };
-          var cv = curves[item.tone] || [1, 1];
-          src.playbackRate.setValueAtTime(baseRate, t); src.playbackRate.setValueAtTime(cv[0] * baseRate, t + 0.08);
-          src.playbackRate.linearRampToValueAtTime(cv[1] * baseRate, t + buf.duration / baseRate);
+          src.buffer = psolaShift(buf, curves[item.tone] || [1, 1]); buf = src.buffer;
         }
         var g = ac().createGain();
         g.gain.setValueAtTime(0, t);
-        g.gain.linearRampToValueAtTime(1, t + 0.03);
-        g.gain.setValueAtTime(1, Math.max(t + 0.03, t + buf.duration / src.playbackRate.value - 0.03));
+        g.gain.linearRampToValueAtTime(1, t + 0.06);
+        g.gain.setValueAtTime(1, Math.max(t + 0.06, t + buf.duration / src.playbackRate.value - 0.06));
         g.gain.linearRampToValueAtTime(0, t + buf.duration / src.playbackRate.value);
         src.connect(g).connect(ac().destination);
         src.start(t); playing.push(src);
@@ -282,9 +342,9 @@
         var file = kind + '/' + key + '.wav';
         var bytes = new Uint8Array(await wavBytes(loaded.units[key]));
         entries.push({ name: file, data: bytes });
-        unitsMeta.push({ id: key, kind: kind, pinyin: key, file: file, durationSec: +loaded.units[key].duration.toFixed(3), quality: 'self-recorded' });
+        unitsMeta.push({ id: key, kind: kind, pinyin: key, file: file, durationSec: +loaded.units[key].duration.toFixed(3), quality: 'self-recorded', cutOffsetSec: (loaded.cutOffsets || {})[key] || 0, variants: (loaded.variants[key] || []).length });
       }
-      var manifest = { format: 'novsky-voice-pack', version: 1, type: 'full', sampleRate: ac().sampleRate, license: 'personal-local-only', units: unitsMeta };
+      var manifest = { format: 'novsky-voice-pack', version: 2, cutOffsets: loaded.cutOffsets || {}, type: 'full', sampleRate: ac().sampleRate, license: 'personal-local-only', units: unitsMeta };
       entries.unshift({ name: 'manifest.json', data: new TextEncoder().encode(JSON.stringify(manifest, null, 1)) });
       var zip = window.NovskyReliability.buildStoreZip(entries);
       var blob = zip instanceof Blob ? zip : new Blob([zip], { type: 'application/zip' });
@@ -362,6 +422,34 @@
   });
 
   // 中文伴读：逐字拼音+高亮+系统语音慢读+跟读录音
+
+  var cutLoadBtn = document.getElementById('cutLoadBtn');
+  if (cutLoadBtn) cutLoadBtn.addEventListener('click', async function () {
+    var box = document.getElementById('cutList');
+    box.innerHTML = '加载中…';
+    var loaded = await loadUnits();
+    var offsets = loaded.cutOffsets || {};
+    box.innerHTML = '';
+    Object.keys(loaded.units).sort().forEach(function (key) {
+      var row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;gap:8px;margin:6px 0';
+      var label = document.createElement('span'); label.style.minWidth = '70px';
+      var show = function () { label.textContent = key + ' ' + Math.round((offsets[key] || 0) * 1000) + 'ms'; };
+      show();
+      function mk(txt, fn) { var b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = txt; b.onclick = fn; return b; }
+      function save() { try { localStorage.setItem('novsky-cut-offsets', JSON.stringify(offsets)); } catch (e) {} show(); }
+      row.appendChild(label);
+      row.appendChild(mk('◀ 20ms', function () { offsets[key] = (offsets[key] || 0) - 0.02; save(); }));
+      row.appendChild(mk('20ms ▶', function () { offsets[key] = (offsets[key] || 0) + 0.02; save(); }));
+      row.appendChild(mk('▶ 试听', function () {
+        var src = ac().createBufferSource(); src.buffer = loaded.units[key];
+        src.connect(ac().destination); src.start();
+      }));
+      box.appendChild(row);
+    });
+    if (!box.children.length) box.textContent = '还没有单元，先采集录音。';
+  });
+
   var raBox = document.getElementById('readAlong');
   function raRender() {
     if (!raBox) return;

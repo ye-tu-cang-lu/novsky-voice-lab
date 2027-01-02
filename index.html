@@ -33,6 +33,7 @@ footer{white-space:nowrap}
 
   <section class="card" data-panel="collect">
     <label class="label" for="promptText">朗读文本</label>
+    <p class="hint">多录自然连读句（句子页带 linked 的日常句）：像平时说话一样连着读，不要逐字停顿，连读录音让合成更自然。</p>
     <textarea id="promptText" rows="3" placeholder="输入或点选下方拼音"></textarea>
     <div class="controls">
       <button id="guideBtn" type="button" class="btn">🔊 先伴读</button>
@@ -96,6 +97,12 @@ footer{white-space:nowrap}
     <p id="ttsStatus" class="status" role="status">用采集录音的音节拼接朗读；缺音节会提示先补录。</p>
   </section>
 
+  <section class="card" data-panel="pack" hidden>
+    <h2>切点微调</h2>
+    <p class="hint">单元切得不准时，左右移动切点（每次 20ms），偏移自动保存并写入音源包。</p>
+    <button id="cutLoadBtn" type="button" class="btn">加载单元列表</button>
+    <div id="cutList"></div>
+  </section>
   <section class="card note" data-panel="pack" hidden>
     <h2>数据说明</h2>
     <p>录音中按系统返回键可能直接离开页面，未必出现确认弹窗。页面会尝试自动保存，但不保证每次都成功。重新进入后请检查录音记录；如显示待重试，请先完成重试。</p>

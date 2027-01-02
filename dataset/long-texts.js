@@ -29,4 +29,9 @@
   "text": "运动对健康非常重要。每天坚持跑步或者散步，可以增强体质，改善睡眠。打球、游泳、骑自行车都是很好的选择。找到自己喜欢的运动方式，坚持下去，身体会感谢你的努力。",
   "pinyin": "yun4 dong4 dui4 jian4 kang1 fei1 chang2 zhong4 yao4 mei3 tian1 jian1 chi2 pao3 bu4 huo4 zhe3 san4 bu4 ke3 yi3 zeng1 qiang2 ti3 zhi4 gai3 shan4 shui4 mian2 da3 qiu2 you2 yong3 qi2 zi4 xing2 che1 dou1 shi4 hen3 hao3 de5 xuan3 ze2 zhao3 dao4 zi4 ji3 xi3 huan1 de5 yun4 dong4 fang1 shi4 jian1 chi2 xia4 qu4 shen1 ti3 hui4 gan3 xie4 ni3 de5 nu3 li4"
  }
+,
+{"id": "linked-001", "text": "今天天气不错，我们一起去公园走走吧。", "pinyin": "jin1 tian1 tian1 qi4 bu2 cuo4 wo3 men5 yi1 qi3 qu4 gong1 yuan2 zou3 zou5 ba5"},
+{"id": "linked-002", "text": "你吃过饭了吗？没吃的话一起吃。", "pinyin": "ni3 chi1 guo4 fan4 le5 ma5 mei2 chi1 de5 hua4 yi1 qi3 chi1"},
+{"id": "linked-003", "text": "慢慢来，不着急，一步一步往前走。", "pinyin": "man4 man4 lai2 bu4 zhao2 ji2 yi1 bu4 yi1 bu4 wang3 qian2 zou3"},
+{"id": "linked-004", "text": "谢谢你的帮助，真的太感谢了。", "pinyin": "xie4 xie5 ni3 de5 bang1 zhu4 zhen1 de5 tai4 gan3 xie4 le5"}
 ];if(typeof module!=="undefined")module.exports=g.LongTexts;})(typeof window!=="undefined"?window:globalThis);
